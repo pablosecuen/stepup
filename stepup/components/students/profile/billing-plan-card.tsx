@@ -141,7 +141,7 @@ function EditPlanDialog({ studentId, studentName, plan, charges, currentPeriod, 
         <div role="radiogroup" aria-label="Cómo se calcula el importe de cada clase" className={choiceGroupClass}>
           {RATE_BASIS_OPTIONS.map((option) => (
             <label key={option.value} className={choiceRowClass}>
-              <input type="radio" name={`${uid}-basis`} className={checkClass} checked={(values.rateBasis ?? "class") === option.value} onChange={() => set("rateBasis", option.value)} disabled={pending} />
+              <input type="radio" name={`${uid}-basis`} className={checkClass} checked={values.rateBasis === option.value} onChange={() => set("rateBasis", option.value)} disabled={pending} />
               <span className="min-w-0">
                 <span className="block font-[650] text-textPrimary">{option.label}</span>
                 <span className="block text-[13.5px] text-textMuted">{option.description}</span>
@@ -151,7 +151,7 @@ function EditPlanDialog({ studentId, studentName, plan, charges, currentPeriod, 
         </div>
       )}
       {values.type !== "complimentary" && (
-        <Field label={values.type === "class_package" ? "Precio del paquete (ARS)" : values.type === "per_class" ? ((values.rateBasis ?? "class") === "hour" ? "Tarifa por hora (ARS)" : "Importe por clase (ARS)") : "Importe (ARS)"} htmlFor={`${uid}-amount`} hint="Ej: 36000 o 36.000 (punto para los miles, coma para los decimales).">
+        <Field label={values.type === "class_package" ? "Precio del paquete (ARS)" : values.type === "per_class" ? (values.rateBasis === "hour" ? "Tarifa por hora (ARS)" : values.rateBasis === "class" ? "Importe fijo por clase (ARS)" : "Importe (ARS)") : "Importe (ARS)"} htmlFor={`${uid}-amount`} hint="Ej: 36000 o 36.000 (punto para los miles, coma para los decimales).">
           <MoneyInput id={`${uid}-amount`} value={values.amountText} onValueChange={(text) => set("amountText", text)} disabled={pending} />
         </Field>
       )}

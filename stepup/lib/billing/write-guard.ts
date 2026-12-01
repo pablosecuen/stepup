@@ -26,6 +26,7 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export const LIMITED_MODE_RPC: ReadonlySet<string> = new Set([
   // lecturas / vistas previas (no escriben)
   "calendar_agenda_stamp",
+  "hourly_charge_review",
   "list_open_charge_balances",
   "list_pending_report_pdf_cleanup_jobs",
   "fetch_own_latest_cloud_backup",
@@ -57,7 +58,7 @@ export const WRITE_RPC: ReadonlySet<string> = new Set([
   "cancel_calendar_occurrence", "change_calendar_lesson_participants", "change_lesson_registration_outcome", "change_student_monthly_amount",
   "change_student_status", "claim_report_draft", "configure_training_billing", "convert_calendar_activity", "correct_live_class_start",
   "correct_registered_session", "create_calendar_lesson", "create_recurrence_series", "create_recurrence_series_replacing", "create_student_with_operation",
-  "delete_cancelled_calendar_lesson", "delete_report_record", "delete_student_permanently", "discard_import_undo", "discard_live_class",
+  "declare_student_rate_basis", "delete_cancelled_calendar_lesson", "delete_report_record", "delete_student_permanently", "discard_import_undo", "discard_live_class",
   "dismiss_calendar_replacement_notice", "edit_calendar_lesson", "edit_completed_lesson_registration", "edit_recurrence_class_title",
   "edit_recurrence_future_with_end", "edit_training_billing_fee", "end_recurrence_series_from_date", "ensure_monthly_charges", "ensure_periodic_charges",
   "ensure_training_charges", "extend_calendar_lesson_duration", "finalize_lesson_registration", "finish_live_class", "import_phone_extraction",

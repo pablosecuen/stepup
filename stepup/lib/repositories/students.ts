@@ -136,6 +136,11 @@ export async function createStudent(
   }
 
   if (!row.student_id) throw new Error("El alumno se creó pero no se devolvió su id.");
+  if (input.billingType === "por_clase" && input.rateBasis) {
+    // La base del precio se guarda en el plan del alumno (idempotente: un reintento de la misma operación la repite sin efecto). Si falla, el alta devuelve error y el reintento completa este paso.
+    const declared = await ctx.supabase.rpc("declare_student_rate_basis", { p_student_id: row.student_id, p_basis: input.rateBasis });
+    if (declared.error) throw declared.error;
+  }
   const created = await getStudent(ctx, row.student_id);
   if (!created) throw new Error("El alumno se creó pero no se pudo leer.");
   return { status: "created", student: created, replayed: row.replayed };

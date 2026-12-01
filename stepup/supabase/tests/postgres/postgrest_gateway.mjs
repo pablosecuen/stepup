@@ -185,6 +185,18 @@ export function createGateway({ pg, users, hits = [], onRequest, admin: adminHan
           await session.query(`select ${call}`, params);
           return send(204);
         }
+        if (meta.proretset && req.method === "POST") {
+          // Como PostgREST: una función que devuelve un conjunto admite filtros, orden, límite y recuento exacto sobre su resultado (los argumentos viajan en el cuerpo).
+          const where = buildWhere(url, params);
+          const limit = url.searchParams.get("limit");
+          const result = await session.query(`select * from ${call}${where}${orderBy(url)}${limit ? ` limit ${Number(limit)}` : ""}`, params);
+          const headers = {};
+          if (wantsCount) {
+            const total = Number((await session.query(`select count(*)::int n from ${call}${where}`, params)).rows[0].n);
+            headers["content-range"] = `${result.rows.length ? `0-${result.rows.length - 1}` : "*"}/${total}`;
+          }
+          return send(200, result.rows, headers);
+        }
         if (meta.proretset) return send(200, (await session.query(`select * from ${call}`, params)).rows);
         if (meta.typtype === "c") return send(200, (await session.query(`select (${call}).*`, params)).rows[0] ?? null);
         return send(200, (await session.query(`select ${call} as v`, params)).rows[0]?.v ?? null);

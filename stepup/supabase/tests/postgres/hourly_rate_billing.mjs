@@ -148,13 +148,13 @@ try {
     eq(before, null, "un alumno antiguo no cambia por correr la migración");
     await assert.rejects(setPlan(a, hourly, { type: "per_class", amount: 36000, rateBasis: "weekly" }), /La base de la tarifa no es válida/); checks += 1;
     await setPlan(a, hourly, { type: "per_class", amount: 36000 });
-    eq((await admin.query("select billing_plan from public.students where id=$1", [hourly])).rows[0].billing_plan.rateBasis, undefined, "sin base declarada queda importe fijo");
+    eq((await admin.query("select billing_plan from public.students where id=$1", [hourly])).rows[0].billing_plan.rateBasis, undefined, "un plan guardado sin base (llamada antigua) queda «sin definir», no se asume");
     await setPlan(a, hourly, { type: "per_class", amount: 36000, rateBasis: "hour" });
     const plan = (await admin.query("select billing_plan from public.students where id=$1", [hourly])).rows[0].billing_plan;
     eq(plan.rateBasis, "hour", "el plan por hora conserva rateBasis");
     eq(num(plan.amount), 36000, "y su tarifa");
     await setPlan(a, hourly, { type: "per_class", amount: 36000, rateBasis: "class" });
-    eq((await admin.query("select billing_plan from public.students where id=$1", [hourly])).rows[0].billing_plan.rateBasis, undefined, "volver a importe fijo borra la base");
+    eq((await admin.query("select billing_plan from public.students where id=$1", [hourly])).rows[0].billing_plan.rateBasis, "class", "importe fijo se guarda EXPLÍCITO ('class')");
     await setPlan(a, hourly, { type: "per_class", amount: 36000, rateBasis: "hour" });
     await setPlan(a, hourly, { type: "weekly", amount: 20000, dueWeekday: 2 });
     eq((await admin.query("select billing_plan from public.students where id=$1", [hourly])).rows[0].billing_plan.rateBasis, undefined, "otro tipo de plan no lleva la base");
@@ -361,7 +361,7 @@ try {
     eq(num(byId.get(auto90).expected_amount), 54000, "debería valer 54.000");
     eq(byId.get(auto45).category, "automatico_sin_pagos", "45 min: corregible");
     eq(num(byId.get(auto45).expected_amount), 27000, "debería valer 27.000 (baja)");
-    eq(byId.get(withPay).category, "con_pagos", "con pago parcial: revisión humana");
+    eq(byId.get(withPay).category, "pago_parcial", "con pago parcial: revisión humana");
     eq(num(byId.get(withPay).paid_amount), 5000, "informa lo pagado");
     eq(byId.get(custom).category, "personalizado", "importe distinto de la regla automática: revisión humana");
     ok(!byId.has(alreadyOk), "el que ya es correcto no figura");
@@ -410,11 +410,144 @@ try {
     eq(num((await bSession.query("select public.rollback_hourly_charge_repairs($1::uuid[]) as n", [[auto90]])).rows[0].n), 0, "si ya tiene un pago, no se revierte");
   }
 
+  // ---------- 16) CONFIGURACIÓN HISTÓRICA: alumnos con plan implícito (billing_plan NULL) o sin base declarada ----------
+  // Es la configuración REAL de los alumnos actuales: precio por clase en `students.price`, sin ninguna elección de «por hora». Lo que se prueba: el sistema NO adivina (un importe fijo
+  // legítimo no se convierte), PERO la diferencia aparece, se puede resolver con UNA respuesta y esa respuesta corrige lo pendiente sin tocar pagos ni importes personalizados.
+  {
+    const owner = A;
+    const decl = (session, studentId, basis) => session.query("select public.declare_student_rate_basis($1, $2) as r", [studentId, basis]).then((res) => res.rows[0].r);
+    const review = async (session, include = true) => (await session.query("select * from public.hourly_charge_review($1)", [include])).rows;
+    const statePlan = async (id) => (await admin.query("select billing_plan from public.students where id=$1", [id])).rows[0].billing_plan;
+
+    // (a) Caso informado: precio 27.500 sin base, clase de 90 minutos registrada SIN editar nada.
+    const lucas = await student(owner, "Histórico Noventa", { plan: null, price: 27500 });
+    const r90 = await registration(owner, lucas, { date: "2026-12-01", scheduled: 90 });
+    await syncReal(a, r90, [lucas]);
+    let c90 = await charge(lucas, r90);
+    eq(num(c90.original_amount), 27500, "SIN declarar la base, el sistema no adivina: la clase de 90 min conserva el importe del alumno");
+    eq(c90.rate_per_hour, null, "y no queda ninguna tarifa congelada");
+    eq((await review(a, false)).filter((r) => r.student_id === lucas).length, 0, "la revisión normal (sólo alumnos por hora) no lo incluye");
+    const hyp = (await review(a, true)).filter((r) => r.student_id === lucas);
+    eq(hyp.length, 1, "la revisión con «sin definir» SÍ muestra la diferencia");
+    eq(num(hyp[0].expected_amount), 41250, "que sería 41.250 si fuera por hora");
+    eq(hyp[0].category, "automatico_sin_pagos", "cargo automático sin pagos");
+    eq(hyp[0].student_basis, "undeclared", "de un alumno sin base declarada");
+    eq(await statePlan(lucas), null, "ver la diferencia no modifica el alumno");
+    // Declarar: una respuesta.
+    const declared = await decl(a, lucas, "hour");
+    eq(declared.repaired, 1, "declarar «por hora» corrige el cargo automático sin pagos");
+    c90 = await charge(lucas, r90);
+    eq(num(c90.original_amount), 41250, "importe original = 41.250 (27.500 × 90 / 60)");
+    eq(num(c90.rate_per_hour), 27500, "tarifa congelada");
+    eq(num(c90.billed_minutes), 90, "minutos facturados");
+    eq((await statePlan(lucas)).rateBasis, "hour", "el alumno queda por hora de forma explícita");
+    eq(num((await admin.query("select count(*) from public.student_billing_audit where student_id=$1 and kind='rate_basis_declared'", [lucas])).rows[0].count), 1, "queda auditada la declaración");
+    const again = await decl(a, lucas, "hour");
+    eq(again.repaired, 0, "idempotente: repetir la declaración no cambia nada");
+    eq(num((await charge(lucas, r90)).original_amount), 41250, "y el importe sigue igual tras 'recargar'");
+    await syncReal(a, r90, [lucas]);
+    eq(num((await charge(lucas, r90)).original_amount), 41250, "reintentar el registro tampoco lo cambia");
+    eq(num((await admin.query("select count(*) from public.payment_charges where student_id=$1", [lucas])).rows[0].count), 1, "sin obligaciones duplicadas");
+    await assert.rejects(decl(a, lucas, "class"), /ya está definida/); checks += 1;
+
+    // (b) Las duraciones del pedido, ya declarado: 60/75/90/120/135 con 27.500 por hora.
+    const expectedByMinutes = new Map([[60, 27500], [75, 34375], [90, 41250], [120, 55000], [135, 61875]]);
+    let day = 2;
+    for (const [minutes, amount] of expectedByMinutes) {
+      const reg = await registration(owner, lucas, { date: `2026-12-${String(day).padStart(2, "0")}`, scheduled: minutes });
+      day += 1;
+      await syncReal(a, reg, [lucas]);
+      eq(num((await charge(lucas, reg)).original_amount), amount, `${minutes} min a 27.500 por hora = ${amount}`);
+    }
+    // Duración extendida DESPUÉS de generado el cargo (60 → 90) y editada de nuevo (90 → 120): se recalcula con la tarifa congelada.
+    const ext = await registration(owner, lucas, { date: "2026-12-09", scheduled: 60 });
+    await syncReal(a, ext, [lucas]);
+    eq(num((await charge(lucas, ext)).original_amount), 27500, "60 min: 27.500");
+    for (const [minutes, amount] of [[90, 41250], [120, 55000]]) {
+      await admin.query("update public.lesson_registrations set scheduled_end_at = scheduled_start_at + ($2 || ' minutes')::interval where id=$1", [ext, String(minutes)]);
+      await admin.query("update public.calendar_lessons set end_at = start_at + ($2 || ' minutes')::interval where id=(select calendar_lesson_id from public.lesson_registrations where id=$1)", [ext, String(minutes)]);
+      await syncReal(a, ext, [lucas]);
+      eq(num((await charge(lucas, ext)).original_amount), amount, `extensión a ${minutes} min recalcula el cargo existente`);
+    }
+
+    // (c) Importe FIJO legítimo: se declara «fijo» y nada cambia, dure lo que dure.
+    const fixed = await student(owner, "Histórico Fijo", { plan: null, price: 30000 });
+    const rf = await registration(owner, fixed, { date: "2026-12-10", scheduled: 90 });
+    await syncReal(a, rf, [fixed]);
+    eq(num((await charge(fixed, rf)).original_amount), 30000, "importe fijo: 90 min = 30.000");
+    const declFixed = await decl(a, fixed, "class");
+    eq(declFixed.repaired, 0, "declarar «fijo» no corrige nada");
+    eq(num((await charge(fixed, rf)).original_amount), 30000, "el importe fijo sigue intacto");
+    eq((await review(a, true)).filter((r) => r.student_id === fixed).length, 0, "y ya no figura en la revisión");
+    const rf2 = await registration(owner, fixed, { date: "2026-12-11", scheduled: 120 });
+    await syncReal(a, rf2, [fixed]);
+    eq(num((await charge(fixed, rf2)).original_amount), 30000, "fijo declarado: 120 min = 30.000");
+    await assert.rejects(decl(a, fixed, "hour"), /ya está definida/); checks += 1;
+
+    // (d) Clase de 60 minutos de un alumno sin base: no hay ambigüedad, no aparece ninguna diferencia.
+    const sixty = await student(owner, "Histórico Sesenta", { plan: null, price: 20000 });
+    const rs = await registration(owner, sixty, { date: "2026-12-12", scheduled: 60 });
+    await syncReal(a, rs, [sixty]);
+    eq(num((await charge(sixty, rs)).original_amount), 20000, "60 min: 20.000");
+    eq((await review(a, true)).filter((r) => r.student_id === sixty).length, 0, "sin diferencia entre «por hora» y «fijo»: no se pregunta");
+
+    // (e) Cargos con pagos o personalizados NUNCA se reescriben; se informan en su categoría.
+    const mixed = await student(owner, "Histórico Mixto", { plan: null, price: 27500 });
+    const mk = async (date, minutes, amount, partial = 0) => {
+      const reg = await registration(owner, mixed, { date, scheduled: minutes });
+      const id = ID("d", ++seq);
+      await admin.query("insert into public.payment_charges (id, owner_id, student_id, charge_type, original_amount, due_date, saved_lesson_id) values ($1,$2,$3,'por_clase',$4,$5,$6)", [id, owner, mixed, amount, date, reg]);
+      if (partial > 0) await pay(owner, mixed, id, partial);
+      return id;
+    };
+    const mAuto = await mk("2026-12-13", 90, 27500);
+    const mPartial = await mk("2026-12-14", 90, 27500, 10000);
+    const mSettled = await mk("2026-12-15", 90, 27500, 27500);
+    const mCustom = await mk("2026-12-16", 90, 30000);
+    const rows = new Map((await review(a, true)).filter((r) => r.student_id === mixed).map((r) => [r.charge_id, r]));
+    eq(rows.get(mAuto).category, "automatico_sin_pagos", "automático sin pagos");
+    eq(rows.get(mPartial).category, "pago_parcial", "con pago parcial");
+    eq(rows.get(mSettled).category, "saldado", "saldado");
+    eq(rows.get(mCustom).category, "personalizado", "importe personalizado");
+    eq(num(rows.get(mPartial).paid_amount), 10000, "informa lo pagado");
+    const snap = async () => JSON.stringify((await admin.query("select id, original_amount, rate_per_hour, billed_minutes from public.payment_charges where student_id=$1 order by id", [mixed])).rows);
+    const beforeMixed = await snap();
+    const payments = JSON.stringify((await admin.query("select id, amount from public.payments where student_id=$1 order by id", [mixed])).rows);
+    const declMixed = await decl(a, mixed, "hour");
+    eq(declMixed.repaired, 1, "sólo se corrige el automático sin pagos");
+    eq(declMixed.review, 3, "quedan 3 cargos para revisión humana");
+    const afterMixed = (await admin.query("select id, original_amount from public.payment_charges where student_id=$1", [mixed])).rows;
+    eq(num(afterMixed.find((r) => r.id === mAuto).original_amount), 41250, "el automático pasa a 41.250");
+    for (const [id, amount] of [[mPartial, 27500], [mSettled, 27500], [mCustom, 30000]]) eq(num(afterMixed.find((r) => r.id === id).original_amount), amount, "pago parcial / saldado / personalizado: intactos");
+    eq(JSON.stringify((await admin.query("select id, amount from public.payments where student_id=$1 order by id", [mixed])).rows), payments, "ningún pago cambia");
+    ok(beforeMixed !== (await snap()), "el cambio quedó limitado al cargo automático");
+    // Reversión del cargo corregido.
+    eq(num((await a.query("select public.rollback_hourly_charge_repairs($1::uuid[]) as n", [[mAuto]])).rows[0].n), 1, "la corrección se puede revertir");
+    eq(await snap(), beforeMixed, "y todo vuelve exactamente a como estaba");
+
+    // (f) Un plan explícito sin base (guardado antes) también es «sin definir»; la declaración es retroactiva para ese mismo importe.
+    const explicit = await student(owner, "Histórico Explícito", { plan: null, price: 25000 });
+    await setPlan(a, explicit, { type: "per_class", amount: 25000 });
+    await admin.query("update public.student_billing_audit set created_at = timestamptz '2026-01-10 12:00:00+00' where student_id=$1", [explicit]);
+    eq((await statePlan(explicit)).rateBasis, undefined, "plan explícito sin base: sin definir");
+    await decl(a, explicit, "hour");
+    const historic = (await a.query("select public.student_per_class_plan_on($1, '2026-11-20'::date) as p", [explicit])).rows[0].p;
+    eq(historic.rateBasis, "hour", "la declaración rige también para las fechas anteriores del mismo importe");
+
+    // (g) Aislamiento y validaciones.
+    await assert.rejects(decl(b, lucas, "hour"), /Alumno no encontrado/); checks += 1;
+    await assert.rejects(decl(a, ID("5", 999999), "hour"), /Alumno no encontrado/); checks += 1;
+    await assert.rejects(decl(a, sixty, "weekly"), /Elegí si el importe/); checks += 1;
+    const monthly = await student(owner, "Histórico Mensual", { billingType: "mensual", plan: null, price: 90000 });
+    await assert.rejects(decl(a, monthly, "hour"), /no tiene un plan por clase/); checks += 1;
+    eq((await review(b, true)).filter((r) => r.student_id === lucas).length, 0, "otra cuenta no ve la revisión de estos alumnos");
+  }
+
   // ---------- 15) Privilegios ----------
   {
     const anon = await pg.session("", "anon");
     sessions.push(anon);
-    for (const fn of ["public.sync_per_class_charge(uuid, jsonb)", "public.hourly_charge_review()", "public.apply_hourly_charge_repairs(uuid[])", "public.rollback_hourly_charge_repairs(uuid[])", "public.lesson_billable_minutes(uuid)", "public.student_per_class_plan_on(uuid, date)"]) {
+    for (const fn of ["public.sync_per_class_charge(uuid, jsonb)", "public.hourly_charge_review(boolean)", "public.declare_student_rate_basis(uuid, text)", "public.per_class_rate_basis(jsonb)", "public.apply_hourly_charge_repairs(uuid[])", "public.rollback_hourly_charge_repairs(uuid[])", "public.lesson_billable_minutes(uuid)", "public.student_per_class_plan_on(uuid, date)"]) {
       eq((await admin.query("select has_function_privilege('anon', $1, 'execute') as p", [fn])).rows[0].p, false, `${fn}: sin acceso anónimo`);
       eq((await admin.query("select has_function_privilege('authenticated', $1, 'execute') as p", [fn])).rows[0].p, true, `${fn}: la usuaria autenticada sí`);
     }

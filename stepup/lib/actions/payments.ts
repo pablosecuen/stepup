@@ -16,6 +16,10 @@ import {
   markCurrentMonthPaid,
   resumeMonthlyBilling,
   listChargeStatusForRegistration,
+  listRateBasisAlerts,
+  declareStudentRateBasis,
+  type RateBasisAlert,
+  type DeclareRateBasisResult,
   PaymentNotFoundError,
   ChargeNotFoundError,
 } from "@/lib/repositories/payments";
@@ -58,6 +62,37 @@ export async function registerPaymentAction(input: RegisterPaymentActionInput): 
   } finally {
     revalidatePath("/cobros");
     revalidatePath("/alumnos");
+    revalidatePath("/registro/[calendarLessonId]", "page");
+  }
+}
+
+/**
+ * ¿Este cobro por clase tiene una diferencia que depende de si el importe del alumno es por hora o fijo (base SIN DEFINIR y duración distinta de una hora)? Sólo lee: nunca cambia nada.
+ * La pantalla lo consulta al abrir «Registrar pago» para preguntar UNA vez, en el lugar donde se ve la diferencia. `null` = nada que preguntar.
+ */
+export async function getRateBasisAlertAction(input: { chargeId: string }): Promise<ActionResult<{ alert: RateBasisAlert | null }>> {
+  try {
+    const ctx = await requireAuthenticatedDbContext();
+    const alerts = await listRateBasisAlerts(ctx, { chargeId: input.chargeId });
+    return { data: { alert: alerts[0] ?? null } };
+  } catch (error) {
+    return { error: friendlyPaymentError(error) };
+  }
+}
+
+/** La profesora responde si el importe por clase de un alumno es por hora o fijo. Retroactivo sobre sus cobros automáticos sin pagos; con pagos o importe personalizado nunca se toca. */
+export async function declareRateBasisAction(input: { studentId: string; basis: "hour" | "class" }): Promise<ActionResult<DeclareRateBasisResult>> {
+  if (input.basis !== "hour" && input.basis !== "class") return { error: "Elegí si el importe es por hora o fijo por clase." };
+  try {
+    const ctx = await requireAuthenticatedDbContext();
+    const result = await declareStudentRateBasis(ctx, input.studentId, input.basis);
+    return { data: result };
+  } catch (error) {
+    return { error: friendlyPaymentError(error) };
+  } finally {
+    revalidatePath("/cobros");
+    revalidatePath("/alumnos");
+    revalidatePath("/inicio");
     revalidatePath("/registro/[calendarLessonId]", "page");
   }
 }

@@ -11,11 +11,17 @@
 //   clave de las tres: ver LOCAL_PASSWORD
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { importLib, makeRpcCaller, uuidFor } from "./billing_pg.mjs";
 import { createGateway, issueJwt } from "./postgrest_gateway.mjs";
 
 const require = createRequire(import.meta.url);
 const { start } = require("./load.cjs");
+// PostgREST devuelve una columna `date` como texto «AAAA-MM-DD»; el controlador `pg` la convierte a Date y la pasarela la serializaba como instante ISO (distinto de Supabase real).
+require("pg").types.setTypeParser(1082, (value) => value);
+// Igual con los números: PostgREST emite `numeric` y `bigint` como números JSON (el controlador `pg` los devuelve como texto).
+require("pg").types.setTypeParser(1700, (value) => Number(value));
+require("pg").types.setTypeParser(20, (value) => Number(value));
 console.info = () => {};
 console.warn = () => {};
 console.error = () => {};
@@ -74,6 +80,8 @@ const adminActions = async (url) => {
   const students = (await admin.query("select count(*)::int n from public.students where owner_id = $1", [user.id])).rows[0].n;
   return { ...row, students };
 };
+// Datos sintéticos adicionales para un recorrido concreto (sólo local): `LOCAL_STACK_SEED=<módulo .mjs>` exporta por defecto `async ({ pg, admin, users, uuidFor }) => void`.
+if (process.env.LOCAL_STACK_SEED) await (await import(pathToFileURL(process.env.LOCAL_STACK_SEED).href)).default({ pg, admin, users, uuidFor });
 const server = createGateway({ pg, users, hits, admin: adminActions });
 await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
 const env = {

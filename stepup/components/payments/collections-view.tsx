@@ -11,6 +11,7 @@ import { PageHeader, PAGE_WIDTH } from "@/components/ui/page-header";
 import { COLLECTIONS_HEADER_CLASS, COLLECTIONS_ROW_CLASS, COLLECTIONS_TABLE_CLASS } from "@/components/payments/collections-layout";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { ChargeActions } from "@/components/payments/charge-actions";
+import { RateBasisDecision, type RateBasisDecisionItem } from "@/components/payments/rate-basis-decision";
 import { PaymentsSectionNav } from "@/components/payments/payments-section-nav";
 import { avatarInitials, avatarToneFor } from "@/lib/ui/avatar-tone";
 import { CHARGE_TYPE_LABEL } from "@/lib/payments/labels";
@@ -35,7 +36,7 @@ function collectionStatus(entry: CollectionsCenterEntry): { text: string; tone: 
  * Cobros (presentación). La página resuelve los datos; esta vista sólo muestra lo que ya carga: alumno, concepto, vencimiento,
  * importe original, saldo y estado. «Registrar pago» y «Anular cobro» son los diálogos reales de `ChargeActions`.
  */
-export function CollectionsView({ entries }: { entries: CollectionsCenterEntry[] }) {
+export function CollectionsView({ entries, rateBasisPrompts = [] }: { entries: CollectionsCenterEntry[]; /** Alumnos con la base de su tarifa SIN DEFINIR y clases que no duraron una hora: una pregunta por alumno. */ rateBasisPrompts?: Array<{ studentId: string; studentName: string; items: RateBasisDecisionItem[] }> }) {
   const uid = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -54,6 +55,13 @@ export function CollectionsView({ entries }: { entries: CollectionsCenterEntry[]
         subtitle={<>{summary}.</>}
       />
       <PaymentsSectionNav current="collections" />
+      {rateBasisPrompts.length > 0 && (
+        <div className="mt-5 flex flex-col gap-3">
+          {rateBasisPrompts.map((prompt) => (
+            <RateBasisDecision key={prompt.studentId} studentId={prompt.studentId} studentName={prompt.studentName} items={prompt.items} />
+          ))}
+        </div>
+      )}
 
       {entries.length === 0 ? (
         <div className="mt-6">

@@ -39,6 +39,8 @@ nacen con importe fijo; la base se cambia en su Plan de cobro.
   Un cambio de tarifa posterior ya no reprecia un cargo existente sin pagos.
 * Nunca se modifica un cargo con pagos (parciales o saldados), ni uno generado antes de la tarifa horaria (sin tarifa congelada) de un alumno que hoy paga por hora.
 
+> **Actualización 01/12/2026**: la base de la tarifa pasó a ser explícita y de tres estados, la revisión tiene cuatro categorías (`con_pagos` se separó en `pago_parcial` y `saldado`) y los alumnos «sin definir» se resuelven con una pregunta en el lugar de la diferencia. Ver `docs/TARIFA_BASE_EXPLICITA_20261201.md`.
+
 ## Corrección de cargos pendientes ya generados (NO se ejecuta sola)
 
 1. La profesora declara «Tarifa por hora» en el Plan de cobro del alumno (los cargos existentes no cambian).

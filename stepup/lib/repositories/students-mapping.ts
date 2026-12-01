@@ -113,6 +113,8 @@ export interface NewStudentInput {
   birthDate?: string | null;
   currentGoals?: string[];
   firstMonth?: FirstMonthInput;
+  /** Sólo para un alumno «por clase»: si el precio es una tarifa POR HORA o un importe FIJO por clase. El alta lo exige: nunca queda «sin definir». */
+  rateBasis?: "hour" | "class";
 }
 
 export interface StudentValidationError {

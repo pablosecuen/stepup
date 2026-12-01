@@ -9,11 +9,11 @@ const monthly: StudentBillingPlan = { type: "monthly", amount: 50000, dueDay: 10
 const perClass: StudentBillingPlan = { type: "per_class", amount: 8000 };
 
 function form(over: Partial<BillingPlanFormValues>): BillingPlanFormValues {
-  return { type: "per_class", amountText: "8.000", dueWeekday: 1, anchorDate: TODAY, includedClassesText: "8", validFrom: TODAY, validUntil: "", ...over };
+  return { type: "per_class", amountText: "8.000", rateBasis: "class", dueWeekday: 1, anchorDate: TODAY, includedClassesText: "8", validFrom: TODAY, validUntil: "", ...over };
 }
 
 test("importe exacto: acepta 36.000,50 con centavos, rechaza ambiguo, vacío, cero y negativo", () => {
-  assert.deepEqual(buildPlanFromForm(form({ amountText: "36.000,50" }), perClass), { plan: { type: "per_class", amount: 36000.5 } });
+  assert.deepEqual(buildPlanFromForm(form({ amountText: "36.000,50" }), perClass), { plan: { type: "per_class", amount: 36000.5, rateBasis: "class" } });
   for (const amountText of ["", "0", "-5", "12,5,5", "abc"]) assert.ok("error" in buildPlanFromForm(form({ amountText }), perClass), amountText);
 });
 

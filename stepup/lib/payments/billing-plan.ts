@@ -13,10 +13,11 @@ export interface PerClassBillingPlan {
   /** Importe por clase (base fija) o tarifa por hora (`rateBasis: "hour"`). */
   amount: number;
   /**
-   * Base de la tarifa. Ausente = IMPORTE FIJO por clase (todos los planes que ya existen, sin cambios). `"hour"` = `amount` es una tarifa POR HORA y cada clase factura
-   * `amount × duración en minutos / 60` (ver `lesson-amount.ts`). Sólo se activa por una decisión expresa de la profesora en «Plan de cobro».
+   * Base de la tarifa, SIEMPRE explícita en todo plan nuevo o editado: `"hour"` = `amount` es una tarifa POR HORA y cada clase factura `amount × duración en minutos / 60`
+   * (ver `lesson-amount.ts`); `"class"` = importe FIJO por clase, dure lo que dure. AUSENTE = «sin definir»: alumnos anteriores a esta regla (plan implícito o guardado antes), de los que
+   * los datos no permiten saber si el importe es por hora o fijo. Nunca se asume una de las dos: la diferencia se muestra y la profesora responde una vez (`declare_student_rate_basis`).
    */
-  rateBasis?: "hour";
+  rateBasis?: "hour" | "class";
 }
 
 export interface WeeklyBillingPlan {

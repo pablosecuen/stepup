@@ -48,7 +48,8 @@ export function initialPlanFormValues(type: BillingPlanType, current: StudentBil
   return {
     type,
     amountText,
-    rateBasis: current.type === "per_class" && current.rateBasis === "hour" ? "hour" : "class",
+    // Sin elección previa NO se preselecciona nada: un alumno «sin definir» (o que viene de otro tipo de plan) obliga a responder si el importe es por hora o fijo.
+    rateBasis: current.type === "per_class" && (current.rateBasis === "hour" || current.rateBasis === "class") ? current.rateBasis : undefined,
     dueWeekday: current.type === "weekly" ? current.dueWeekday : 1,
     anchorDate: current.type === "biweekly" ? current.anchorDate : todayKey,
     includedClassesText: current.type === "class_package" ? String(current.includedClasses) : "8",
@@ -71,7 +72,8 @@ export function buildPlanFromForm(values: BillingPlanFormValues, currentPlan: St
   if (!(amount > 0)) return { error: "El importe tiene que ser mayor a cero." };
   switch (values.type) {
     case "per_class":
-      return { plan: values.rateBasis === "hour" ? { type: "per_class", amount, rateBasis: "hour" } : { type: "per_class", amount } };
+      if (values.rateBasis !== "hour" && values.rateBasis !== "class") return { error: "Indicá si el importe es por hora o un importe fijo por clase." };
+      return { plan: { type: "per_class", amount, rateBasis: values.rateBasis } };
     case "weekly":
       return { plan: { type: "weekly", amount, dueWeekday: values.dueWeekday } };
     case "biweekly":
@@ -98,7 +100,13 @@ export function buildPlanFromForm(values: BillingPlanFormValues, currentPlan: St
 export function describePlan(plan: StudentBillingPlan): { title: string; lines: string[] } {
   switch (plan.type) {
     case "per_class":
-      return { title: "Por clase", lines: [plan.rateBasis === "hour" ? `${formatMoney(plan.amount)} por hora` : `${formatMoney(plan.amount)} por clase`] };
+      return {
+        title: "Por clase",
+        lines: [
+          plan.rateBasis === "hour" ? `${formatMoney(plan.amount)} por hora` : plan.rateBasis === "class" ? `${formatMoney(plan.amount)} fijo por clase` : `${formatMoney(plan.amount)} por clase`,
+          ...(plan.rateBasis === undefined ? ["Falta definir si es por hora o fijo"] : []),
+        ],
+      };
     case "weekly": {
       const day = WEEKDAY_OPTIONS.find((option) => option.value === plan.dueWeekday)?.label ?? "—";
       return { title: "Semanal", lines: [`${formatMoney(plan.amount)} por semana`, `Vence los ${day}`] };

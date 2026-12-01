@@ -7,6 +7,8 @@ import { determineDueStage, isChargeOverdueForDisplay } from "@/lib/payments/due
 import { EmptyState } from "@/components/ui/states";
 import { Badge } from "@/components/ui/badge";
 import { ChargeActions } from "@/components/payments/charge-actions";
+import { RateBasisDecision } from "@/components/payments/rate-basis-decision";
+import type { RateBasisAlert } from "@/lib/repositories/payments";
 import { BillingPlanCard } from "@/components/students/profile/billing-plan-card";
 import { MonthlyStatusCard } from "@/components/students/profile/monthly-status-card";
 import { PaymentHistorySection } from "@/components/payments/student-payment-history";
@@ -46,6 +48,7 @@ export function CobrosTabContent({
   payments,
   allocations,
   chargeIncidents = {},
+  rateBasisAlerts = [],
   todayDateKey,
 }: {
   studentId: string;
@@ -57,6 +60,8 @@ export function CobrosTabContent({
   allocations: PaymentAllocationRecord[];
   /** Incidencias heredadas del traslado por cobro (opcional). */
   chargeIncidents?: Record<string, OriginIncidentView[]>;
+  /** Diferencias que dependen de si el importe es por hora o fijo (sólo alumnos con la base SIN DEFINIR). */
+  rateBasisAlerts?: RateBasisAlert[];
   todayDateKey: string;
 }) {
   const voidedAtByPaymentId = new Map(payments.map((p) => [p.id, p.voidedAt]));
@@ -72,6 +77,7 @@ export function CobrosTabContent({
 
   return (
     <div className="flex flex-col gap-8">
+      {rateBasisAlerts.length > 0 && <RateBasisDecision studentId={studentId} studentName={studentName} items={rateBasisAlerts} />}
       <BillingPlanCard studentId={studentId} studentName={studentName} plan={billingPlan} charges={charges} todayDateKey={todayDateKey} />
       {currentMonth && overview.suggested && (
         <MonthlyStatusCard

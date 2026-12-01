@@ -19,9 +19,24 @@ export const DEFAULT_BILLABLE_MINUTES = 60;
 /** Tope defensivo: una clase no puede facturar más de un día. */
 export const MAX_BILLABLE_MINUTES = 1440;
 
-/** Base de la tarifa de un plan: «hour» sólo si el plan es por clase y lo declara expresamente; en cualquier otro caso, importe fijo. */
+/** Base de la tarifa de un plan: «hour» sólo si el plan es por clase y lo declara expresamente; en cualquier otro caso, importe fijo (incluido «sin definir»: ver `rateBasisState`). */
 export function rateBasisOf(plan: StudentBillingPlan): RateBasis {
   return plan.type === "per_class" && plan.rateBasis === "hour" ? "hour" : "class";
+}
+
+/** Estado de la base de la tarifa de un plan «por clase»: declarada por hora, declarada fija, o SIN DEFINIR (alumno anterior a la regla). `null` si el plan no es «por clase». */
+export type RateBasisState = "hour" | "class" | "undeclared";
+export function rateBasisState(plan: StudentBillingPlan): RateBasisState | null {
+  if (plan.type !== "per_class") return null;
+  return plan.rateBasis === "hour" ? "hour" : plan.rateBasis === "class" ? "class" : "undeclared";
+}
+
+/**
+ * ¿Hay que preguntarle a la profesora si el importe es por hora o fijo? Sólo cuando la base está SIN DEFINIR **y** la duración de la clase no es de una hora: con 60 minutos «por hora» y
+ * «fijo» dan el mismo importe y no hay nada que decidir. Nunca se pregunta a un alumno con la base ya declarada.
+ */
+export function needsRateBasisDecision(plan: StudentBillingPlan, billableMinutes: number): boolean {
+  return rateBasisState(plan) === "undeclared" && Math.round(billableMinutes) !== DEFAULT_BILLABLE_MINUTES;
 }
 
 /** Importe en centavos enteros (27500.5 → 2750050). Los importes tienen a lo sumo dos decimales: el error de coma flotante de `× 100` es órdenes de magnitud menor que medio centavo. */

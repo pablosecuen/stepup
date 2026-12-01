@@ -134,7 +134,7 @@ test("Cobros del alumno: «Registrar pago» abre un diálogo y «Anular» queda 
   assert.match(actions, /registerPaymentAction\(\{\s*operationId,/);
   assert.match(actions, /<Dialog\s+title="Registrar pago"/);
   assert.match(actions, /<Dialog\s+title="Anular cobro"/);
-  assert.match(actions, /<Button variant="secondary" onClick=\{\(\) => setMode\("pay"\)\}>/);
+  assert.match(actions, /<Button variant="secondary" onClick=\{openPay\}>/);
   assert.match(actions, /<Button variant="dangerGhost" onClick=\{\(\) => setMode\("void"\)\} className=\{compact \? undefined : "sm:ml-auto"\}>/);
   assert.match(actions, /disabled=\{!voidReason\.trim\(\)\}/, "el motivo sigue siendo obligatorio");
   assert.match(code("components/payments/void-payment-button.tsx"), /<Dialog\s+title="Anular pago"/);
