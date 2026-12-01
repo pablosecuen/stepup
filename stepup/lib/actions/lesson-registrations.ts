@@ -325,7 +325,7 @@ async function syncPerClassChargesForRegistration(ctx: Awaited<ReturnType<typeof
       if (!decision || decision.kind === "needs_association") return null;
       const amount = detail.registration.isBillable === false || decision.kind === "covered" ? 0 : computePerClassBilledAmount({
         perClassAmount: plan.amount,
-        rateBasis: plan.rateBasis === "hour" ? "hour" : "class",
+        rateBasis: plan.rateBasis === "class" ? "class" : "hour",
         lessonTimes,
         outcome,
         isClassHeld: detail.registration.countsAsClass,

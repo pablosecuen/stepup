@@ -140,7 +140,9 @@ test("tarifa por hora: una clase programada de 90 minutos proyecta tarifa × 1,5
   assert.equal(ninety.generalRatePerHour, 36000, "el valor de la hora sigue siendo la tarifa");
   const fortyFive = summarize({ occurrences: [short("a", "2026-10-06", ["h1"])], students: [hourly] });
   assert.equal(fortyFive.totalRevenueAttributed, 27000);
-  const fixed = perClass("f1", 36000);
-  assert.equal(summarize({ occurrences: [long("a", "2026-10-06", ["f1"])], students: [fixed] }).totalRevenueAttributed, 36000, "importe fijo: igual que siempre, dure lo que dure");
+  const implicit = perClass("i1", 36000);
+  assert.equal(summarize({ occurrences: [long("a", "2026-10-06", ["i1"])], students: [implicit] }).totalRevenueAttributed, 54000, "plan por clase sin configuración (histórico): también por duración");
+  const fixed: HourlyRateStudent = { id: "f1", level: "B1", billingPlan: { type: "per_class", amount: 36000, rateBasis: "class" } };
+  assert.equal(summarize({ occurrences: [long("a", "2026-10-06", ["f1"])], students: [fixed] }).totalRevenueAttributed, 36000, "acuerdo fijo explícito: dure lo que dure");
   assert.equal(summarize({ occurrences: [short("a", "2026-10-06", ["f1"])], students: [fixed] }).totalRevenueAttributed, 36000);
 });

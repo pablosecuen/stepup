@@ -34,7 +34,7 @@ test("Las páginas sólo resuelven los datos como antes y delegan el dibujo a un
   const cobros = code(PAGES[0]);
   assert.match(cobros, /Promise\.all\(\[listOpenChargeBalances\(ctx\), listStudents\(ctx\)\]\)/);
   assert.match(cobros, /buildCollectionsCenterEntriesFromBalances\(\{ balances, students, todayDateKey \}\)/);
-  assert.match(cobros, /<ChargeGenerationTrigger \/>\s*<CollectionsView entries=\{entries\} rateBasisPrompts=\{rateBasisPrompts\} \/>/, "un GET nunca escribe: la generación sigue siendo la Server Action del disparador");
+  assert.match(cobros, /<ChargeGenerationTrigger \/>\s*<CollectionsView entries=\{entries\} \/>/, "un GET nunca escribe: la generación sigue siendo la Server Action del disparador");
   assert.match(cobros, /return <CollectionsErrorView \/>/);
   const recordatorios = code(PAGES[1]);
   assert.match(recordatorios, /const data = await loadHomeData\(ctx\);\s*summary = data\.remindersSummary;/);

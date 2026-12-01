@@ -11,7 +11,7 @@ import { join } from "node:path";
 // Antes de R2, `/inicio`, `/cobros`, `/recordatorios` y la pestaña Cobros del alumno generaban cargos al renderizarse, y la
 // pestaña Reportes barría (borraba) PDFs de Storage: cualquier GET/precarga/escáner podía escribir.
 
-const READ_ONLY_RPCS = ["list_open_charge_balances", "fetch_own_latest_cloud_backup", "hourly_charge_review"];
+const READ_ONLY_RPCS = ["list_open_charge_balances", "fetch_own_latest_cloud_backup"];
 
 function walk(dir: string, accept: (path: string) => boolean, out: string[] = []): string[] {
   if (!existsSync(dir)) return out;
@@ -104,7 +104,7 @@ test("la clasificación no es vacía: reconoce como mutantes las funciones que e
   ]) {
     assert.ok(mutating.has(name), `${name} debería clasificarse como mutante`);
   }
-  for (const name of ["listStudents", "listOpenChargeBalances", "listRateBasisAlerts", "listAllCharges", "listCalendarLessonsInRange", "listRecurrenceRules"]) {
+  for (const name of ["listStudents", "listOpenChargeBalances", "listAllCharges", "listCalendarLessonsInRange", "listRecurrenceRules"]) {
     assert.ok(!mutating.has(name), `${name} es de lectura`);
   }
 });

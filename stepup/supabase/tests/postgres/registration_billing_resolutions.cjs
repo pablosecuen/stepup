@@ -53,6 +53,8 @@ async function seed(admin) {
      ($3, $5, 'F9 Ajena', 'presencial', 'otro', 'por_clase', '2026-01-01', 10000)`,
     [ANA, BEA, OUT, A, B]
   );
+  // Bea tiene un importe FIJO acordado de forma explícita: el importe que manda la aplicación se respeta (sin ese acuerdo, el importe sale de la duración, ver per_class_by_duration).
+  await admin.query(`update public.students set billing_plan = '{"type":"per_class","amount":20000,"rateBasis":"class"}'::jsonb where id = $1`, [BEA]);
   await admin.query(
     `insert into public.training_billing_agreements (id, owner_id, monthly_fee, start_period) values ($1, $4, 80000, '2026-09'), ($2, $4, 60000, '2026-09'), ($3, $5, 50000, '2026-09')`,
     [AG_A, AG_B, AG_FOREIGN, A, B]

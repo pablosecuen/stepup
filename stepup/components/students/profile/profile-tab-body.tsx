@@ -2,7 +2,7 @@ import type { StudentRecord } from "@/lib/repositories/students-mapping";
 import type { AuthenticatedDbContext } from "@/lib/db/server-context";
 import { listStatusHistory, listLevelHistory, listPriceHistory } from "@/lib/repositories/student-history";
 import { listLessonRegistrationsForStudent, listPendingHomeworkTasksForStudent, listEvaluationsForStudent, listCompletedRegistrationsForStudentReport } from "@/lib/repositories/lesson-registrations";
-import { listChargesForStudent, listPaymentsForStudent, listAllocationsForStudent, listRateBasisAlerts, type RateBasisAlert } from "@/lib/repositories/payments";
+import { listChargesForStudent, listPaymentsForStudent, listAllocationsForStudent } from "@/lib/repositories/payments";
 import { loadChargeIncidents, loadRegistrationIncidents } from "@/lib/repositories/origin-incidents";
 import type { OriginIncidentView } from "@/lib/repositories/origin-incidents-mapping";
 import { listReportRecordsForStudent } from "@/lib/repositories/reports";
@@ -36,7 +36,6 @@ export async function ProfileTabBody({ ctx, student, tab, fromPayments = false }
   let allocations: Awaited<ReturnType<typeof listAllocationsForStudent>> = [];
   let registrationIncidents: Record<string, OriginIncidentView[]> = {};
   let chargeIncidents: Record<string, OriginIncidentView[]> = {};
-  let rateBasisAlerts: RateBasisAlert[] = [];
   let monthsWithClasses: string[] = [];
   let reportHistory: Awaited<ReturnType<typeof listReportRecordsForStudent>> = [];
   let stats: ProfileClassStats = buildProfileClassStats([]);
@@ -81,8 +80,6 @@ export async function ProfileTabBody({ ctx, student, tab, fromPayments = false }
         listAllocationsForStudent(ctx, id),
       ]);
       chargeIncidents = await loadChargeIncidents(ctx, charges.map((c) => c.id)).catch(() => ({}));
-      // Sólo lectura; si no se puede leer, la ficha sigue igual (la pregunta también aparece al abrir «Registrar pago»).
-      rateBasisAlerts = await listRateBasisAlerts(ctx, { studentId: id }).catch(() => []);
     }
     if (tab === "reportes") {
       // R2: sólo lectura. El reintento oportunista de la cola de limpieza de PDFs huérfanos (que borra objetos de Storage)
@@ -128,7 +125,6 @@ export async function ProfileTabBody({ ctx, student, tab, fromPayments = false }
           allocations,
           registrationIncidents,
           chargeIncidents,
-          rateBasisAlerts,
           monthsWithClasses,
           reportHistory,
           stats,

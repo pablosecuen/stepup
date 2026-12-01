@@ -17,8 +17,8 @@ export const PLAN_TYPE_OPTIONS: Array<{ value: BillingPlanType; label: string; d
 ];
 
 export const RATE_BASIS_OPTIONS: Array<{ value: RateBasis; label: string; description: string }> = [
-  { value: "class", label: "Importe fijo por clase", description: "Cada clase cuesta lo mismo, dure lo que dure" },
-  { value: "hour", label: "Tarifa por hora", description: "Cada clase se cobra según su duración (90 min = 1,5 horas)" },
+  { value: "hour", label: "Según la duración", description: "El importe es el de 60 minutos; una clase de 90 minutos cuesta una hora y media" },
+  { value: "class", label: "Importe fijo acordado", description: "Cada clase cuesta lo mismo, dure lo que dure (sólo si lo acordaron así)" },
 ];
 
 export const WEEKDAY_OPTIONS: Array<{ value: number; label: string }> = [
@@ -48,8 +48,8 @@ export function initialPlanFormValues(type: BillingPlanType, current: StudentBil
   return {
     type,
     amountText,
-    // Sin elección previa NO se preselecciona nada: un alumno «sin definir» (o que viene de otro tipo de plan) obliga a responder si el importe es por hora o fijo.
-    rateBasis: current.type === "per_class" && (current.rateBasis === "hour" || current.rateBasis === "class") ? current.rateBasis : undefined,
+    // Por defecto el importe sale de la duración; «fijo» sólo si ya estaba acordado así de forma explícita.
+    rateBasis: current.type === "per_class" && current.rateBasis === "class" ? "class" : "hour",
     dueWeekday: current.type === "weekly" ? current.dueWeekday : 1,
     anchorDate: current.type === "biweekly" ? current.anchorDate : todayKey,
     includedClassesText: current.type === "class_package" ? String(current.includedClasses) : "8",
@@ -72,8 +72,7 @@ export function buildPlanFromForm(values: BillingPlanFormValues, currentPlan: St
   if (!(amount > 0)) return { error: "El importe tiene que ser mayor a cero." };
   switch (values.type) {
     case "per_class":
-      if (values.rateBasis !== "hour" && values.rateBasis !== "class") return { error: "Indicá si el importe es por hora o un importe fijo por clase." };
-      return { plan: { type: "per_class", amount, rateBasis: values.rateBasis } };
+      return { plan: values.rateBasis === "class" ? { type: "per_class", amount, rateBasis: "class" } : { type: "per_class", amount } };
     case "weekly":
       return { plan: { type: "weekly", amount, dueWeekday: values.dueWeekday } };
     case "biweekly":
@@ -102,10 +101,7 @@ export function describePlan(plan: StudentBillingPlan): { title: string; lines: 
     case "per_class":
       return {
         title: "Por clase",
-        lines: [
-          plan.rateBasis === "hour" ? `${formatMoney(plan.amount)} por hora` : plan.rateBasis === "class" ? `${formatMoney(plan.amount)} fijo por clase` : `${formatMoney(plan.amount)} por clase`,
-          ...(plan.rateBasis === undefined ? ["Falta definir si es por hora o fijo"] : []),
-        ],
+        lines: [plan.rateBasis === "class" ? `${formatMoney(plan.amount)} fijo por clase (acordado)` : `${formatMoney(plan.amount)} por 60 minutos`, ...(plan.rateBasis === "class" ? [] : ["Cada clase se calcula según su duración"])],
       };
     case "weekly": {
       const day = WEEKDAY_OPTIONS.find((option) => option.value === plan.dueWeekday)?.label ?? "—";

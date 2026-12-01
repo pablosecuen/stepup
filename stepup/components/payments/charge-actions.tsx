@@ -2,9 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { getRateBasisAlertAction, registerPaymentAction, voidChargeAction } from "@/lib/actions/payments";
-import type { RateBasisAlert } from "@/lib/repositories/payments";
-import { RateBasisDecision } from "@/components/payments/rate-basis-decision";
+import { registerPaymentAction, voidChargeAction } from "@/lib/actions/payments";
 import { guardNetwork } from "@/lib/actions/network-guard";
 import { useDraftOperationId } from "@/lib/lessons/use-draft-operation-id";
 import { isOperationConflict } from "@/lib/payments/operation-conflict";
@@ -34,12 +32,11 @@ export function ChargeActions({ chargeId, studentId, balance, context, compact =
   const [mode, setMode] = useState<"idle" | "pay" | "void">("idle");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  // El importe propuesto SIGUE al saldo real del cobro mientras la persona no lo toque: si el saldo cambia con el diálogo montado (p. ej. se definió la base de la tarifa y el cobro se corrigió),
+  // El importe propuesto SIGUE al saldo real del cobro mientras la persona no lo toque: si el saldo cambia con el diálogo montado (p. ej. se recalculó el cargo por un cambio de duración),
   // lo propuesto cambia con él. Antes quedaba congelado en el saldo de la primera vez que se montó el componente.
   const [amountDraft, setAmountDraft] = useState<string | null>(null);
   const amount = amountDraft ?? formatMoneyForInput(balance);
   const setAmount = (text: string) => setAmountDraft(text);
-  const [rateAlert, setRateAlert] = useState<RateBasisAlert | null>(null);
   const [method, setMethod] = useState("efectivo");
   const [paidAt, setPaidAt] = useState(() => todayInArgentina());
   const [notes, setNotes] = useState("");
@@ -54,12 +51,7 @@ export function ChargeActions({ chargeId, studentId, balance, context, compact =
   function openPay() {
     setError(null);
     setAmountDraft(null);
-    setRateAlert(null);
     setMode("pay");
-    // Pregunta UNA vez, en el lugar donde se ve la diferencia: sólo si el alumno tiene la base de su tarifa sin definir y esta clase no dura una hora. Sólo lee.
-    void guardNetwork(() => getRateBasisAlertAction({ chargeId })).then((result) => {
-      if (!result.error && result.data) setRateAlert(result.data.alert);
-    });
   }
 
   function submitPayment() {
@@ -148,7 +140,6 @@ export function ChargeActions({ chargeId, studentId, balance, context, compact =
         >
           <DialogContext title={joinContextTitle(context?.studentName, context?.concept)} lines={chargeContextLines(context, balance)} />
           {error && <Notice tone="bad">{error}</Notice>}
-          {rateAlert && <RateBasisDecision studentId={studentId} studentName={context?.studentName ?? "este alumno"} items={[rateAlert]} onDeclared={() => { setRateAlert(null); setAmountDraft(null); }} />}
           <Field label="Importe" htmlFor={`${uid}-amount`}>
             <MoneyInput id={`${uid}-amount`} value={amount} onValueChange={setAmount} />
           </Field>

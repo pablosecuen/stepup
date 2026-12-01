@@ -27,7 +27,6 @@ import { CobrosTabContent } from "@/components/students/profile/cobros-tab";
 import { resolveStudentBillingPlan, type StudentBillingPlan } from "@/lib/payments/billing-plan";
 import type { OriginIncidentView } from "@/lib/repositories/origin-incidents-mapping";
 import { ReportesTabContent } from "@/components/students/profile/reportes-tab";
-import type { RateBasisAlert } from "@/lib/repositories/payments";
 
 export interface StudentProfileData {
   statusHistory: StatusHistoryRecord[];
@@ -43,8 +42,6 @@ export interface StudentProfileData {
   /** Incidencias heredadas del traslado, por clase registrada y por cobro (vacío si no hay). */
   registrationIncidents?: Record<string, OriginIncidentView[]>;
   chargeIncidents?: Record<string, OriginIncidentView[]>;
-  /** Clases de este alumno cuyo importe depende de si es por hora o fijo (base SIN DEFINIR); vacío si no hay nada que preguntar. */
-  rateBasisAlerts?: RateBasisAlert[];
   monthsWithClasses: string[];
   reportHistory: ReportRecordSummary[];
   stats: ProfileClassStats;
@@ -96,7 +93,7 @@ export function StudentProfileTabContent({ student, tab, data }: { student: Stud
       {tab === "progreso" && <div className="flex flex-col gap-4"><LevelAchievementCard studentId={student.id} levels={student.levels} history={data.levelHistory} dateJoined={student.dateJoined} today={data.todayDateKey} /><ProgresoTabContent entries={data.evaluationEntries} /></div>}
       {tab === "tareas" && <TareasTabContent tasks={data.pendingTasks} />}
       {tab === "cobros" && (
-        <CobrosTabContent studentId={student.id} studentName={student.name} billingPlan={resolveStudentBillingPlan({ billingPlan: student.billingPlan as StudentBillingPlan | null, billingType: student.billingType, price: student.price })} charges={data.charges} payments={data.payments} allocations={data.allocations} chargeIncidents={data.chargeIncidents} rateBasisAlerts={data.rateBasisAlerts} todayDateKey={data.todayDateKey} />
+        <CobrosTabContent studentId={student.id} studentName={student.name} billingPlan={resolveStudentBillingPlan({ billingPlan: student.billingPlan as StudentBillingPlan | null, billingType: student.billingType, price: student.price })} charges={data.charges} payments={data.payments} allocations={data.allocations} chargeIncidents={data.chargeIncidents} todayDateKey={data.todayDateKey} />
       )}
       {tab === "reportes" && (
         <ReportesTabContent studentId={student.id} studentName={student.name} monthsWithClasses={data.monthsWithClasses} initialHistory={data.reportHistory} />

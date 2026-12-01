@@ -5,8 +5,7 @@ import type { StudentBillingPlan } from "./billing-plan.ts";
  *
  *     importe = tarifa por hora × duración facturable (minutos) / 60
  *
- * Un plan «por clase» sin base explícita (todos los que ya existen) sigue siendo un IMPORTE FIJO por clase: nunca se interpreta como tarifa horaria. La base se elige expresamente en
- * «Plan de cobro» y viaja dentro del propio plan (`rateBasis: "hour"`). Quien combina esta regla con el resultado de la clase (dictada, cancelada tarde, no dictada) es
+ * Todo plan «por clase» se calcula así salvo un acuerdo de importe fijo explícito (`rateBasis: "class"`, opcional en «Plan de cobro»). Quien combina esta regla con el resultado de la clase (dictada, cancelada tarde, no dictada) es
  * `computePerClassBilledAmount` (adhoc-billing.ts). El mismo cálculo se repite, con la misma aritmética exacta, en las funciones SQL `lesson_hourly_amount` y `lesson_billed_amount`
  * (migración 20261124100000): la base valida y, para tarifas por hora, es la autoridad.
  *
@@ -19,24 +18,12 @@ export const DEFAULT_BILLABLE_MINUTES = 60;
 /** Tope defensivo: una clase no puede facturar más de un día. */
 export const MAX_BILLABLE_MINUTES = 1440;
 
-/** Base de la tarifa de un plan: «hour» sólo si el plan es por clase y lo declara expresamente; en cualquier otro caso, importe fijo (incluido «sin definir»: ver `rateBasisState`). */
-export function rateBasisOf(plan: StudentBillingPlan): RateBasis {
-  return plan.type === "per_class" && plan.rateBasis === "hour" ? "hour" : "class";
-}
-
-/** Estado de la base de la tarifa de un plan «por clase»: declarada por hora, declarada fija, o SIN DEFINIR (alumno anterior a la regla). `null` si el plan no es «por clase». */
-export type RateBasisState = "hour" | "class" | "undeclared";
-export function rateBasisState(plan: StudentBillingPlan): RateBasisState | null {
-  if (plan.type !== "per_class") return null;
-  return plan.rateBasis === "hour" ? "hour" : plan.rateBasis === "class" ? "class" : "undeclared";
-}
-
 /**
- * ¿Hay que preguntarle a la profesora si el importe es por hora o fijo? Sólo cuando la base está SIN DEFINIR **y** la duración de la clase no es de una hora: con 60 minutos «por hora» y
- * «fijo» dan el mismo importe y no hay nada que decidir. Nunca se pregunta a un alumno con la base ya declarada.
+ * Base de la tarifa de un plan «por clase». REGLA ÚNICA: la tarifa cargada corresponde a 60 minutos y cada clase vale `tarifa × minutos / 60` — para TODO alumno por clase, incluidos los históricos
+ * con plan implícito (`billing_plan` NULL). La única excepción es un acuerdo de importe fijo declarado EXPLÍCITAMENTE (`rateBasis: "class"`). Cualquier otro plan (mensual, paquete…) no pasa por esta regla.
  */
-export function needsRateBasisDecision(plan: StudentBillingPlan, billableMinutes: number): boolean {
-  return rateBasisState(plan) === "undeclared" && Math.round(billableMinutes) !== DEFAULT_BILLABLE_MINUTES;
+export function rateBasisOf(plan: StudentBillingPlan): RateBasis {
+  return plan.type === "per_class" && plan.rateBasis === "class" ? "class" : "hour";
 }
 
 /** Importe en centavos enteros (27500.5 → 2750050). Los importes tienen a lo sumo dos decimales: el error de coma flotante de `× 100` es órdenes de magnitud menor que medio centavo. */

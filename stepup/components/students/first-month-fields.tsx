@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
 import { BILLING_LABEL, BILLING_TYPE_OPTIONS } from "@/lib/students/constants";
-import { RATE_BASIS_OPTIONS } from "@/lib/payments/plan-form";
 import { DEFAULT_FIRST_MONTH_SITUATION, FIRST_MONTH_SITUATIONS, type FirstMonthSituation } from "@/lib/students/student-form-fields";
 import { todayInArgentina } from "@/lib/format/date-format";
 import type { BillingType } from "@/lib/db/database.types";
@@ -35,27 +34,9 @@ export function NewStudentBillingFields() {
         </SelectInput>
       </Field>
 
-      <Field label="Precio (ARS) *" htmlFor="price" hint="Ej: 36000 o 36.000 (punto para los miles, coma para los decimales). Tiene que ser mayor que cero.">
+      <Field label="Precio (ARS) *" htmlFor="price" hint={billingType === "por_clase" ? "Es el precio de 60 minutos; una clase más larga o más corta se calcula sola. Ej: 36000 o 36.000 (punto para los miles, coma para los decimales)." : "Ej: 36000 o 36.000 (punto para los miles, coma para los decimales). Tiene que ser mayor que cero."}>
         <MoneyInput id="price" name="price" required defaultValue="" placeholder="0" />
       </Field>
-
-      {billingType === "por_clase" && (
-        <fieldset className="flex min-w-0 flex-col gap-2.5 sm:col-span-2" aria-describedby="rate-basis-help">
-          <legend className="text-sm font-[650] text-textSecondary">¿El precio es por hora o fijo por clase? *</legend>
-          <p id="rate-basis-help" className="text-[13.5px] text-textMuted">
-            Con una tarifa por hora, una clase de 90 minutos vale una hora y media. Con un importe fijo, vale siempre lo mismo.
-          </p>
-          {RATE_BASIS_OPTIONS.map((option) => (
-            <label key={option.value} className={RADIO_OPTION}>
-              <input type="radio" name="rateBasis" value={option.value} required className="mt-0.5 h-5 w-5 shrink-0 accent-ink" />
-              <span className="flex flex-col gap-0.5">
-                <span className="font-[650]">{option.label}</span>
-                <span className="text-[13.5px] text-textSecondary">{option.description}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
 
       {billingType === "mensual" && (
         <fieldset className="flex min-w-0 flex-col gap-2.5 sm:col-span-2" aria-describedby="first-month-help">

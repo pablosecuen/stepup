@@ -55,7 +55,7 @@ test("cada tipo de plan lleva su periodicidad: por clase, semana, quincena, mes 
       student("F", { billingPlan: { type: "complimentary" } }),
     ],
   });
-  assert.deepEqual(rows.map((row) => row.concepts[0].rate?.period ?? null), ["clase", "semana", "quincena", "mes", "paquete", null]);
+  assert.deepEqual(rows.map((row) => row.concepts[0].rate?.period ?? null), ["hora", "semana", "quincena", "mes", "paquete", null]);
   assert.equal(ratePeriodLabel(rows[4].concepts[0].rate!), "por paquete de 8 clases");
   assert.equal(rows[4].concepts[0].label, "Paquete de 8 clases");
 });
@@ -63,7 +63,7 @@ test("cada tipo de plan lleva su periodicidad: por clase, semana, quincena, mes 
 test("sin plan explícito se deriva del tipo de facturación y del precio heredados", () => {
   const [mensual, porClase] = build({ students: [student("A", { billingType: "mensual", price: 50000 }), student("B", { billingType: "por_clase", price: 12000 })] });
   assert.deepEqual(mensual.concepts[0].rate, { amount: 50000, period: "mes" });
-  assert.deepEqual(porClase.concepts[0].rate, { amount: 12000, period: "clase" });
+  assert.deepEqual(porClase.concepts[0].rate, { amount: 12000, period: "hora" });
 });
 
 test("un cambio de monto programado se informa aparte; la tarifa vigente sigue siendo la actual hasta su mes", () => {
@@ -115,7 +115,7 @@ test("entrenamiento + clases individuales: un concepto por cada uno, cada pago e
   assert.equal(row.concepts.length, 2);
   const [plan, training] = row.concepts;
   assert.equal(plan.kind, "plan");
-  assert.deepEqual(plan.rate, { amount: 18000, period: "clase" });
+  assert.deepEqual(plan.rate, { amount: 18000, period: "hora" });
   assert.equal(plan.lastPayment?.paymentId, pClase.id);
   assert.equal(training.kind, "training");
   assert.equal(training.seriesName, "Entrenamiento de los martes");
@@ -278,7 +278,7 @@ test("con varios conceptos cada uno tiene su propio estado y su propia fecha; un
   assert.equal(conceptShortLabel(row.concepts[0], 1), "Clases");
   assert.equal(conceptShortLabel(row.concepts[1], 1), "Entrenamiento");
   assert.equal(conceptShortLabel(row.concepts[1], 2), "Entrenamiento · Martes");
-  assert.equal(ratePeriodShort(row.concepts[0].rate!), "/ clase");
+  assert.equal(ratePeriodShort(row.concepts[0].rate!), "/ hora");
   assert.equal(ratePeriodShort(row.concepts[1].rate!), "/ mes");
 });
 
@@ -326,7 +326,7 @@ test("sin deuda: la tarifa con su unidad; tilde sólo si lo exigible está salda
   const rows = build({ students: [ana, sinCargos, eli, student("Fede", { billingPlan: { type: "complimentary" } })], charges: [c, cClase, cEntre], payments: [p, pE1, pE2], allocations: [allocation(p, c, 80000), allocation(pE1, cClase, 18000), allocation(pE2, cEntre, 65000)], agreements: [ag] });
   const byName = Object.fromEntries(rows.map((row) => [row.name, cobroDisplayForRow(row)]));
   assert.deepEqual(byName.Ana, { kind: "rate", rate: { amount: 80000, period: "mes" }, status: "settled" });
-  assert.deepEqual(byName.Beto, { kind: "rate", rate: { amount: 20000, period: "clase" }, status: "neutral" }, "sin cargos: neutro, nunca «pagado»");
-  assert.deepEqual(byName.Eli, { kind: "rate", rate: { amount: 18000, period: "clase" }, status: "settled" }, "varios conceptos sin deuda: la tarifa del plan (no 83.000 mezclando unidades)");
+  assert.deepEqual(byName.Beto, { kind: "rate", rate: { amount: 20000, period: "hora" }, status: "neutral" }, "sin cargos: neutro, nunca «pagado»");
+  assert.deepEqual(byName.Eli, { kind: "rate", rate: { amount: 18000, period: "hora" }, status: "settled" }, "varios conceptos sin deuda: la tarifa del plan (no 83.000 mezclando unidades)");
   assert.deepEqual(byName.Fede, { kind: "none", label: "Sin cargo", status: "neutral" });
 });

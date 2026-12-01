@@ -128,7 +128,7 @@ function planLabel(plan: StudentBillingPlan): string {
 function planRate(plan: StudentBillingPlan, currentPeriod: string): { rate: ConceptRate | null; upcoming: PerStudentConcept["upcomingRate"] } {
   switch (plan.type) {
     case "per_class":
-      return { rate: { amount: plan.amount, period: plan.rateBasis === "hour" ? "hora" : "clase" }, upcoming: null };
+      return { rate: { amount: plan.amount, period: plan.rateBasis === "class" ? "clase" : "hora" }, upcoming: null };
     case "weekly":
       return { rate: { amount: plan.amount, period: "semana" }, upcoming: null };
     case "biweekly":

@@ -113,10 +113,6 @@ export async function createStudentAction(_prevState: FormState, formData: FormD
     todayDateKey,
   });
   if (firstMonth.error) return { error: firstMonth.error };
-  const rateBasisText = readString(formData, "rateBasis");
-  if (billingType === "por_clase" && rateBasisText !== "hour" && rateBasisText !== "class") {
-    return { error: "Indicá si el precio es una tarifa por hora o un importe fijo por clase." };
-  }
 
   const input: NewStudentInput = {
     name: fullName.name,
@@ -138,7 +134,6 @@ export async function createStudentAction(_prevState: FormState, formData: FormD
     birthDate: ageText.trim() ? estimatedBirthDateForAge(Number(ageText), Number(todayDateKey.slice(0, 4))) : null,
     currentGoals: splitGoals(readString(formData, "goals")),
     firstMonth: firstMonth.firstMonth,
-    rateBasis: billingType === "por_clase" ? (rateBasisText as "hour" | "class") : undefined,
   };
 
   // La clave de operación la genera el NAVEGADOR (una vez por borrador) y la acción nunca la inventa ni la repone.

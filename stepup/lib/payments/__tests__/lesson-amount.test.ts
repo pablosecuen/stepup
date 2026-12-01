@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { computePerClassBilledAmount } from "../adhoc-billing.ts";
-import { DEFAULT_BILLABLE_MINUTES, computeHourlyAmount, needsRateBasisDecision, rateBasisOf, rateBasisState, resolveBillableMinutes, toCents } from "../lesson-amount.ts";
+import { DEFAULT_BILLABLE_MINUTES, computeHourlyAmount, rateBasisOf, resolveBillableMinutes, toCents } from "../lesson-amount.ts";
 import { buildPlanFromForm, describePlan, initialPlanFormValues } from "../plan-form.ts";
 import { formatMoney } from "../../format/number-format.ts";
 import { initialDurationMinutes } from "../../lessons/registration-form.ts";
@@ -59,13 +59,20 @@ test("un importe FIJO por clase (todos los planes existentes) NO depende de la d
   assert.equal(withCents, 27500.5);
 });
 
-test("un plan sin base explícita es importe fijo; sólo `rateBasis: \"hour\"` en un plan por clase es tarifa horaria", () => {
-  const legacy: StudentBillingPlan = { type: "per_class", amount: 36000 };
-  assert.equal(rateBasisOf(legacy), "class");
-  assert.equal(rateBasisOf({ type: "per_class", amount: 36000, rateBasis: "hour" }), "hour");
-  assert.equal(rateBasisOf({ type: "monthly", amount: 36000, dueDay: 10 }), "class");
-  // El plan derivado del tipo de cobro y el precio de un alumno antiguo NUNCA se vuelve horario por sí solo.
-  assert.deepEqual(resolveStudentBillingPlan({ billingPlan: null, billingType: "por_clase", price: 36000 }), { type: "per_class", amount: 36000 });
+test("REGLA ÚNICA: todo plan por clase (también el implícito de un alumno histórico) se calcula por duración; sólo un acuerdo fijo EXPLÍCITO conserva el importe", () => {
+  const legacy: StudentBillingPlan = { type: "per_class", amount: 27500 };
+  assert.equal(rateBasisOf(legacy), "hour", "sin ninguna configuración: por duración");
+  assert.equal(rateBasisOf({ type: "per_class", amount: 27500, rateBasis: "hour" }), "hour");
+  assert.equal(rateBasisOf({ type: "per_class", amount: 27500, rateBasis: "class" }), "class", "acuerdo fijo explícito");
+  assert.equal(rateBasisOf({ type: "monthly", amount: 36000, dueDay: 10 }), "hour");
+  // El plan derivado del tipo de cobro y el precio de un alumno histórico (billing_plan NULL) se calcula por duración.
+  const implicit = resolveStudentBillingPlan({ billingPlan: null, billingType: "por_clase", price: 27500 });
+  assert.deepEqual(implicit, { type: "per_class", amount: 27500 });
+  const times = (minutes: number) => ({ scheduledStartAt: START, scheduledEndAt: new Date(Date.parse(START) + minutes * 60_000).toISOString() });
+  for (const [minutes, expected] of [[60, 27500], [75, 34375], [90, 41250], [120, 55000], [135, 61875]] as const) {
+    assert.equal(computePerClassBilledAmount({ perClassAmount: 27500, rateBasis: rateBasisOf(implicit), lessonTimes: times(minutes), ...HELD }), expected, `${minutes} min`);
+  }
+  assert.equal(computePerClassBilledAmount({ perClassAmount: 27500, rateBasis: "class", lessonTimes: times(90), ...HELD }), 27500, "acuerdo fijo: no depende de la duración");
 });
 
 test("resultado de la clase sobre el valor de ESTA clase: dictada 100 %, cancelada tarde según política, no dictada 0", () => {
@@ -99,43 +106,24 @@ test("«Extender duración»: 60 + 30 = 90 min vale 54.000, y 45 + 45 también (
   assert.equal(computeHourlyAmount(36000, resolveBillableMinutes({ scheduledStartAt: start, scheduledEndAt: extended(60 + 15) })), 45000);
 });
 
-test("Plan de cobro: la base es SIEMPRE explícita — un alumno sin definir obliga a elegir y la elección se guarda tal cual", () => {
-  const undeclared: StudentBillingPlan = { type: "per_class", amount: 36000 };
+test("Plan de cobro: por defecto el importe sale de la duración; «fijo» es un acuerdo opcional y explícito", () => {
+  const implicit: StudentBillingPlan = { type: "per_class", amount: 36000 };
   const fixed: StudentBillingPlan = { type: "per_class", amount: 36000, rateBasis: "class" };
-  const hourly: StudentBillingPlan = { type: "per_class", amount: 36000, rateBasis: "hour" };
-  const base = initialPlanFormValues("per_class", undeclared, "2026-11-24", "36.000");
-  assert.equal(base.rateBasis, undefined, "nada preseleccionado para un alumno sin definir");
-  assert.ok("error" in buildPlanFromForm(base, undeclared), "guardar sin elegir se rechaza");
-  assert.deepEqual(buildPlanFromForm({ ...base, rateBasis: "class" }, undeclared), { plan: { type: "per_class", amount: 36000, rateBasis: "class" } });
-  assert.deepEqual(buildPlanFromForm({ ...base, rateBasis: "hour" }, undeclared), { plan: { type: "per_class", amount: 36000, rateBasis: "hour" } });
-  assert.equal(initialPlanFormValues("per_class", hourly, "2026-11-24", "36.000").rateBasis, "hour");
-  assert.equal(initialPlanFormValues("per_class", fixed, "2026-11-24", "36.000").rateBasis, "class");
-  assert.equal(initialPlanFormValues("per_class", { type: "monthly", amount: 1, dueDay: 10 }, "2026-11-24", "1").rateBasis, undefined, "viniendo de otro tipo de plan también se pregunta");
-  // Pasar a otro tipo de plan descarta la base: ningún plan que no sea «por clase» la lleva.
-  assert.deepEqual(buildPlanFromForm({ ...base, type: "weekly", rateBasis: "hour", dueWeekday: 2 }, hourly), { plan: { type: "weekly", amount: 36000, dueWeekday: 2 } });
-  assert.deepEqual(describePlan(hourly).lines, [`${formatMoney(36000)} por hora`]);
-  assert.deepEqual(describePlan(fixed).lines, [`${formatMoney(36000)} fijo por clase`]);
-  assert.deepEqual(describePlan(undeclared).lines, [`${formatMoney(36000)} por clase`, "Falta definir si es por hora o fijo"]);
-});
-
-test("estado de la base: por hora, fijo o SIN DEFINIR; sólo se pregunta si falta definirlo y la clase no dura una hora", () => {
-  const undeclared: StudentBillingPlan = { type: "per_class", amount: 27500 };
-  assert.equal(rateBasisState(undeclared), "undeclared");
-  assert.equal(rateBasisState({ ...undeclared, rateBasis: "hour" }), "hour");
-  assert.equal(rateBasisState({ ...undeclared, rateBasis: "class" }), "class");
-  assert.equal(rateBasisState({ type: "monthly", amount: 1, dueDay: 10 }), null);
-  assert.equal(rateBasisOf(undeclared), "class", "sin definir no se convierte: sigue siendo el importe del alumno");
-  for (const minutes of [45, 75, 90, 120, 135]) assert.equal(needsRateBasisDecision(undeclared, minutes), true, `${minutes} min sin definir: se pregunta`);
-  assert.equal(needsRateBasisDecision(undeclared, 60), false, "60 min: por hora y fijo coinciden, no hay nada que decidir");
-  assert.equal(needsRateBasisDecision({ ...undeclared, rateBasis: "hour" }, 90), false);
-  assert.equal(needsRateBasisDecision({ ...undeclared, rateBasis: "class" }, 90), false);
-  assert.equal(needsRateBasisDecision({ type: "monthly", amount: 1, dueDay: 10 }, 90), false);
+  const base = initialPlanFormValues("per_class", implicit, "2026-11-24", "36.000");
+  assert.equal(base.rateBasis, "hour", "nada que decidir: por duración");
+  assert.deepEqual(buildPlanFromForm(base, implicit), { plan: { type: "per_class", amount: 36000 } }, "se guarda sin ninguna configuración extra");
+  assert.deepEqual(buildPlanFromForm({ ...base, rateBasis: "class" }, implicit), { plan: { type: "per_class", amount: 36000, rateBasis: "class" } });
+  assert.equal(initialPlanFormValues("per_class", fixed, "2026-11-24", "36.000").rateBasis, "class", "un acuerdo fijo explícito se conserva");
+  assert.equal(initialPlanFormValues("per_class", { type: "monthly", amount: 1, dueDay: 10 }, "2026-11-24", "1").rateBasis, "hour");
+  assert.deepEqual(buildPlanFromForm({ ...base, type: "weekly", rateBasis: "class", dueWeekday: 2 }, implicit), { plan: { type: "weekly", amount: 36000, dueWeekday: 2 } });
+  assert.deepEqual(describePlan(implicit).lines, [`${formatMoney(36000)} por 60 minutos`, "Cada clase se calcula según su duración"]);
+  assert.deepEqual(describePlan(fixed).lines, [`${formatMoney(36000)} fijo por clase (acordado)`]);
 });
 
 test("circuito: el registro calcula con la regla compartida y la base de datos la repite; la tarifa fija no cambia", () => {
   const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const action = read("lib/actions/lesson-registrations.ts");
-  assert.match(action, /const amount = detail\.registration\.isBillable === false \|\| decision\.kind === "covered" \? 0 : computePerClassBilledAmount\(\{\s*perClassAmount: plan\.amount,\s*rateBasis: plan\.rateBasis === "hour" \? "hour" : "class",\s*lessonTimes,/, "la misma función de siempre, con la base del plan y los horarios de la clase");
+  assert.match(action, /const amount = detail\.registration\.isBillable === false \|\| decision\.kind === "covered" \? 0 : computePerClassBilledAmount\(\{\s*perClassAmount: plan\.amount,\s*rateBasis: plan\.rateBasis === "class" \? "class" : "hour",\s*lessonTimes,/, "la misma función de siempre, con la base del plan y los horarios de la clase");
   assert.match(action, /if \(participants\.length > 0\) await syncPerClassCharge\(ctx, registrationId, participants\);/);
 });
 
@@ -144,7 +132,7 @@ test("Cobros › Por alumno rotula la tarifa por hora como «por hora» y el imp
   assert.equal(ratePeriodShort({ amount: 36000, period: "hora" }), "/ hora");
   assert.equal(ratePeriodLabel({ amount: 36000, period: "clase" }), "por clase");
   const source = readFileSync(new URL("../per-student-overview.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(source, /period: plan\.rateBasis === "hour" \? "hora" : "clase"/);
+  assert.match(source, /period: plan\.rateBasis === "class" \? "clase" : "hora"/);
 });
 
 test("la migración es ADITIVA: agrega columnas y funciones, no reescribe ninguna fila ni migración anterior, y no se aplica sola a datos reales", () => {

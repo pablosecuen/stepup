@@ -358,55 +358,6 @@ export async function setStudentBillingPlan(
   if (error) throw error;
 }
 
-/** Una clase de un alumno con la base de la tarifa SIN DEFINIR cuyo importe cambiaría si el importe fuera por hora (ver migración 20261201100000). */
-export interface RateBasisAlert {
-  chargeId: string;
-  studentId: string;
-  billedMinutes: number;
-  /** Lo que vale hoy el cargo (importe del alumno sin convertir). */
-  currentAmount: number;
-  /** Lo que valdría si el importe fuera por hora (tarifa × minutos / 60, con el resultado de la clase). */
-  expectedIfHourly: number;
-  ratePerHour: number;
-  paidAmount: number;
-  /** automatico_sin_pagos = se corrige solo al declarar «por hora»; el resto (pago_parcial, saldado, personalizado) NUNCA se reescribe. */
-  category: "automatico_sin_pagos" | "pago_parcial" | "saldado" | "personalizado";
-}
-
-/** Diferencias pendientes de un alumno «sin definir» (sólo lectura). Con `chargeId`/`studentId` acota el resultado. */
-export async function listRateBasisAlerts(ctx: AuthenticatedDbContext, filter: { chargeId?: string; studentId?: string } = {}): Promise<RateBasisAlert[]> {
-  let query = ctx.supabase.rpc("hourly_charge_review", { p_include_undeclared: true }).eq("student_basis", "undeclared");
-  if (filter.chargeId) query = query.eq("charge_id", filter.chargeId);
-  if (filter.studentId) query = query.eq("student_id", filter.studentId);
-  const { data, error } = await query;
-  if (error) throw error;
-  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
-    chargeId: String(row.charge_id),
-    studentId: String(row.student_id),
-    billedMinutes: Number(row.billed_minutes),
-    currentAmount: Number(row.current_amount),
-    expectedIfHourly: Number(row.expected_amount),
-    ratePerHour: Number(row.rate_per_hour),
-    paidAmount: Number(row.paid_amount),
-    category: row.category as RateBasisAlert["category"],
-  }));
-}
-
-export interface DeclareRateBasisResult {
-  /** Cobros automáticos sin pagos que se corrigieron al declarar «por hora». */
-  repaired: number;
-  /** Cobros que quedan para revisión humana (con pagos o con importe personalizado): nunca se reescriben. */
-  review: number;
-}
-
-/** La profesora responde si el importe por clase de un alumno es por hora o fijo (retroactivo, idempotente, auditado). */
-export async function declareStudentRateBasis(ctx: AuthenticatedDbContext, studentId: string, basis: "hour" | "class"): Promise<DeclareRateBasisResult> {
-  const { data, error } = await ctx.supabase.rpc("declare_student_rate_basis", { p_student_id: studentId, p_basis: basis });
-  if (error) throw error;
-  const result = (data ?? {}) as { repaired?: number; review?: number };
-  return { repaired: Number(result.repaired ?? 0), review: Number(result.review ?? 0) };
-}
-
 export interface ChangeMonthlyAmountResult {
   chargeCreated: boolean;
   chargeUpdated: boolean;
