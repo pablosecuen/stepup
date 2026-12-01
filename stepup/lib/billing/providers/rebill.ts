@@ -241,7 +241,18 @@ export class RebillAdapter implements ProviderAdapter {
     let planReference: string | null = null;
     if (subscriptionId) {
       const info = await this.subscription(subscriptionId);
-      if (!info.ok) return info;
+      if (!info.ok) {
+        // Rebill returns a provisional subscriptionId on a rejected initial payment,
+        // but no subscription is created. The authenticated payment is still valid
+        // evidence of rejection; it never grants access or binds that provisional id.
+        if (info.error.kind === "rejected") {
+          if (payment.status === "rejected") return providerOk(operationFromPayment(payment, null, (this.config?.now() ?? new Date()).toISOString()));
+          // An approved payment can arrive before subscription creation completes.
+          // Retry its read instead of recording a false unknown-payment anomaly.
+          return providerFail("unavailable");
+        }
+        return info;
+      }
       planReference = info.data.planCode;
     }
     return providerOk(operationFromPayment(payment, planReference, (this.config?.now() ?? new Date()).toISOString()));

@@ -285,3 +285,27 @@ test("mora identificada: paused+defaulted deja de sondearse una vez terminada la
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync(new URL("../account-deletion.ts", import.meta.url), "utf8"), /state.data.status === "defaulted"/);
 });
+
+
+test("an initial rejected payment remains readable when Rebill never created its subscription", async () => {
+  const { fetchImpl } = stub(call => call.url.includes('/subscriptions/')
+    ? json({ statusCode: 404, message: 'Subscription not found' }, 404)
+    : json({ id: 'test_pay_declined_initial', status: 'rejected', statusDetail: 'bank_rejected', amount: 25900, currency: 'ARS', subscriptionId: 'test_sub_not_created', metadata: { tf_ref: REF }, createdAt: NOW().toISOString() }));
+  const result = await adapterWith(ENV, fetchImpl).getOperation('test_pay_declined_initial');
+  assert.equal(result.ok, true, 'an existing rejected payment is not an unknown payment');
+  if (result.ok) {
+    assert.equal(result.data.outcome, 'rejected');
+    assert.equal(result.data.amountMinor, 2590000);
+    assert.equal(result.data.subscriberReference, REF);
+    assert.equal(result.data.planReference, null);
+  }
+});
+
+test("an approved payment waits for its subscription instead of being discarded as unknown", async () => {
+  const { fetchImpl } = stub(call => call.url.includes('/subscriptions/')
+    ? json({ statusCode: 404 }, 404)
+    : json({ id: 'test_pay_approved_initial', status: 'approved', amount: 0, currency: 'ARS', subscriptionId: 'test_sub_pending_creation', metadata: { tf_ref: REF }, createdAt: NOW().toISOString() }));
+  const result = await adapterWith(ENV, fetchImpl).getOperation('test_pay_approved_initial');
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.error.retryable, true, 'do not activate or permanently ignore an incomplete approval');
+});
