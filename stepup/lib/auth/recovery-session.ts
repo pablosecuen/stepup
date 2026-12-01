@@ -7,7 +7,7 @@ import { canSubmitForgotPassword, canSubmitNewPassword } from "./validation.ts";
 
 /**
  * Orquestación PURA de los enlaces de correo (recuperación de contraseña y
- * confirmación de alta): confirmar enlace, código de 6 dígitos, callback PKCE
+ * confirmación de alta): confirmar enlace, código del correo, callback PKCE
  * antiguo, puerta de "Nueva contraseña", guardado y abandono. Las Server
  * Actions, `/auth/callback` y las páginas sólo inyectan el adaptador real y la
  * cookie real; las pruebas inyectan un adaptador en memoria y un almacén de
@@ -71,10 +71,10 @@ export async function confirmAuthLink(input: { tokenHash?: string | null; type?:
   return { redirectTo: authLinkSuccessDestination(plan.flow) };
 }
 
-/** Código de 6 dígitos del mismo correo (recuperación o alta). */
+/** Código del mismo correo (recuperación o alta). */
 export async function verifyEmailCode(input: { flow: AuthLinkFlow; email: string; code: string }, deps: RecoveryDeps): Promise<Redirect | { error: string; email: string }> {
   if (!canSubmitForgotPassword(input.email) || !isValidEmailCode(input.code)) {
-    return { email: input.email, error: "Ingresá el código de 6 dígitos que llegó a tu correo." };
+    return { email: input.email, error: "Ingresá el código del correo que llegó a tu correo." };
   }
 
   const result = await deps.adapter.verifyEmailCode(input.email, input.code, input.flow);

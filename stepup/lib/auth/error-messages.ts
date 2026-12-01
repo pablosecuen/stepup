@@ -44,7 +44,7 @@ export const CALLBACK_ERROR_MESSAGES: Record<CallbackErrorCategory, string> = {
   // Supabase devuelve `otp_expired` tanto si el enlace venció como si ya se usó (o si un
   // escáner del correo lo abrió antes): no se puede distinguir, así que el texto no promete una causa.
   link_expired: "Este enlace venció o ya fue usado. Volvé a pedirlo.",
-  link_other_device: "Abriste el enlace en un dispositivo o navegador distinto del que lo pidió. Volvé a pedirlo desde este dispositivo, o usá el código de 6 dígitos del correo.",
+  link_other_device: "Abriste el enlace en un dispositivo o navegador distinto del que lo pidió. Volvé a pedirlo desde este dispositivo, o usá el código del correo del correo.",
   link_already_used: "Este enlace ya fue usado. Si ya confirmaste tu cuenta, iniciá sesión normalmente.",
   link_invalid: "Este enlace no es válido.",
   no_connection: "No hay conexión a internet. Conectate y volvé a tocar el enlace.",

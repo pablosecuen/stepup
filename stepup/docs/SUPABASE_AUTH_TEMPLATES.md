@@ -11,10 +11,10 @@ El proyecto de Supabase es **uno solo y compartido** entre la web y la app móvi
 | Web | `https://teacherflowapp.com/auth/confirm` | `https://teacherflowapp.com/auth/confirm` |
 | Móvil | `teacherflow://reset-password` | `teacherflow://auth-confirmed` |
 
-La app móvil usa PKCE: lee `?code=` del deep link (que arma `{{ .ConfirmationURL }}`) y, para el alta, también el código de 6 dígitos. Si se pegara una plantilla sólo web, el correo móvil llevaría `teacherflow://reset-password?token_hash=…`, que la app no reconoce. Por eso cada plantilla ramifica con un condicional de Go Template (oficial en Supabase) sobre `{{ .RedirectTo }}`:
+La app móvil usa PKCE: lee `?code=` del deep link (que arma `{{ .ConfirmationURL }}`) y, para el alta, también el código del correo. Si se pegara una plantilla sólo web, el correo móvil llevaría `teacherflow://reset-password?token_hash=…`, que la app no reconoce. Por eso cada plantilla ramifica con un condicional de Go Template (oficial en Supabase) sobre `{{ .RedirectTo }}`:
 
 - Si `.RedirectTo` es **exactamente** el redirect móvil → plantilla móvil actual, **sin cambios** (`{{ .ConfirmationURL }}`).
-- Cualquier otro redirect permitido → plantilla web en español con `token_hash` + código de 6 dígitos.
+- Cualquier otro redirect permitido → plantilla web en español con `token_hash` + código del correo.
 
 Reglas de las plantillas:
 - Sólo variables oficiales de Supabase: `{{ .RedirectTo }}`, `{{ .TokenHash }}`, `{{ .Token }}` y `{{ .ConfirmationURL }}`.
@@ -70,7 +70,7 @@ Cuerpo completo:
 <h2>Elegí una contraseña nueva</h2>
 <p>Tocá el botón para elegir una contraseña nueva en TeacherFlow. El enlace funciona una sola vez y sirve desde cualquier dispositivo.</p>
 <p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery">Elegir contraseña nueva</a></p>
-<p>Si el enlace no funciona, abrí la pantalla "Recuperar contraseña" y escribí este código de 6 dígitos:</p>
+<p>Si el enlace no funciona, abrí la pantalla "Recuperar contraseña" y escribí este código:</p>
 <p style="font-size:24px;letter-spacing:6px"><strong>{{ .Token }}</strong></p>
 <p>Si no pediste este cambio, ignorá este correo.</p>
 {{ end }}
@@ -96,7 +96,7 @@ Cuerpo completo:
 <h2>Confirmá tu correo</h2>
 <p>Gracias por crear tu cuenta en TeacherFlow. Tocá el botón para activarla. El enlace funciona una sola vez y sirve desde cualquier dispositivo.</p>
 <p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email">Confirmar mi correo</a></p>
-<p>Si el enlace no funciona, escribí este código de 6 dígitos en la pantalla de creación de cuenta:</p>
+<p>Si el enlace no funciona, escribí este código en la pantalla de creación de cuenta:</p>
 <p style="font-size:24px;letter-spacing:6px"><strong>{{ .Token }}</strong></p>
 <p>Si no creaste esta cuenta, ignorá este correo.</p>
 {{ end }}

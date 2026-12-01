@@ -74,9 +74,9 @@ export function planAuthLinkConfirmation(input: AuthLinkInput): AuthLinkPlan {
   return { kind: "error", category: "link_invalid" };
 }
 
-/** Código de 6 dígitos del correo (alternativa que ningún escáner puede consumir de antemano). */
+/** Código del correo (alternativa que ningún escáner puede consumir de antemano). */
 export function isValidEmailCode(code: string | null | undefined): boolean {
-  return typeof code === "string" && /^\d{6}$/.test(code.trim());
+  return typeof code === "string" && /^(?:\d{6}|\d{8})$/.test(code.trim());
 }
 
 /** Destino tras verificar bien un enlace/código: recuperación → SIEMPRE "Nueva contraseña"; alta → "Cuenta confirmada". Nunca al revés. */

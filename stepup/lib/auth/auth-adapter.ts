@@ -49,7 +49,7 @@ export interface AuthAdapter {
    * dispositivo). Sólo los tipos oficiales de las plantillas "Reset Password" y "Confirm signup".
    */
   verifyLinkToken(tokenHash: string, type: "recovery" | "signup" | "email"): Promise<AuthActionResult<AuthUser>>;
-  /** Verifica el código de 6 dígitos del mismo correo (alternativa a prueba de escáneres). */
+  /** Verifica el código del mismo correo (alternativa a prueba de escáneres). */
   verifyEmailCode(email: string, code: string, flow: "recovery" | "signup"): Promise<AuthActionResult<AuthUser>>;
   getUser(): Promise<AuthUser | null>;
 }

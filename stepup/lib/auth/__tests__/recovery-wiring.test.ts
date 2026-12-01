@@ -46,7 +46,7 @@ test("errores de verifyOtp: vencido/ya usado comparten código; lo demás es inv
 test("los textos nuevos no prometen una causa que no se puede conocer", () => {
   assert.match(CALLBACK_ERROR_MESSAGES.link_expired, /venció o ya fue usado/);
   assert.match(CALLBACK_ERROR_MESSAGES.link_other_device, /dispositivo|navegador/);
-  assert.match(CALLBACK_ERROR_MESSAGES.link_other_device, /código de 6 dígitos/);
+  assert.match(CALLBACK_ERROR_MESSAGES.link_other_device, /código del correo/);
 });
 
 // ---- Cableado: lo que no se puede ejecutar sin Next, se verifica estructuralmente ----
@@ -144,7 +144,7 @@ test("Nueva contraseña ofrece 'Cancelar' (abandonar la recuperación) desde la 
   assert.doesNotMatch(read("app/nueva-contrasena/new-password-form.tsx"), /abandonRecoveryAction/);
 });
 
-test("la alta ofrece el código de 6 dígitos igual que la recuperación (componente compartido)", () => {
+test("la alta ofrece el código del correo igual que la recuperación (componente compartido)", () => {
   assert.match(read("app/crear-cuenta/signup-form.tsx"), /<EmailCodeForm flow="signup" email=\{email\} \/>/);
   assert.match(read("app/recuperar-contrasena/forgot-password-form.tsx"), /<EmailCodeForm flow="recovery" email=\{state\.email\} \/>/);
 });

@@ -132,7 +132,7 @@ export interface EmailCodeFormState extends AuthFormState {
   email?: string;
 }
 
-/** Alternativa al enlace: el código de 6 dígitos del mismo correo (ningún escáner puede consumirlo de antemano). */
+/** Alternativa al enlace: el código del mismo correo (ningún escáner puede consumirlo de antemano). */
 export async function verifyEmailCodeAction(_prevState: EmailCodeFormState, formData: FormData): Promise<EmailCodeFormState> {
   const flow = readString(formData, "flow") === "signup" ? "signup" : "recovery";
   const outcome = await verifyEmailCode({ flow, email: readString(formData, "email"), code: readString(formData, "code") }, recoveryDeps());

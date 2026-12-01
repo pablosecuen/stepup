@@ -23,7 +23,7 @@ export interface FakeRecoveryTokenRecord {
   email: string;
   /** Qué correo originó el token: "Reset Password" o "Confirm signup". */
   flow: FakeTokenFlow;
-  /** Código de 6 dígitos del mismo correo. */
+  /** Código del mismo correo. */
   code: string;
   expiresAtMs: number;
   usedAtMs: number | null;
@@ -36,7 +36,7 @@ type FakeConsumeResult = { ok: true; userId: string; email: string; flow: FakeTo
  * `FakeAuthAdapter` es un navegador con su propia sesión y sus propias cookies,
  * pero el token de un correo vive acá: un solo uso para todos). Como Supabase
  * real, un token vencido y uno ya consumido responden lo mismo (`otp_expired`),
- * y el enlace y el código de 6 dígitos del mismo correo son el MISMO token.
+ * y el enlace y el código del mismo correo son el MISMO token.
  */
 export class FakeRecoveryServer {
   readonly tokens = new Map<string, FakeRecoveryTokenRecord>();

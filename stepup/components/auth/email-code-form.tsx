@@ -9,7 +9,7 @@ import { TextInput } from "@/components/ui/field";
 const INITIAL_STATE: EmailCodeFormState = {};
 
 /**
- * Código de 6 dígitos del correo — alternativa al enlace para recuperación y
+ * Código del correo — alternativa al enlace para recuperación y
  * para alta. Ningún escáner del correo puede "abrirlo" de antemano, y como no
  * usa PKCE sirve desde cualquier dispositivo. El correo viaja en un campo
  * oculto; nunca se muestra el código ni se guarda en ningún lado.
@@ -18,11 +18,11 @@ export function EmailCodeForm({ flow, email }: { flow: "recovery" | "signup"; em
   const [state, formAction] = useGuardedActionState(verifyEmailCodeAction, INITIAL_STATE);
   const help =
     flow === "recovery"
-      ? "¿El enlace no funciona, venció o lo abriste en otro dispositivo? Ingresá el código de 6 dígitos del mismo correo."
-      : "¿El enlace no funciona o lo abriste en otro dispositivo? Ingresá el código de 6 dígitos del mismo correo para activar tu cuenta.";
+      ? "¿El enlace no funciona, venció o lo abriste en otro dispositivo? Ingresá el código del mismo correo."
+      : "¿El enlace no funciona o lo abriste en otro dispositivo? Ingresá el código del mismo correo para activar tu cuenta.";
 
   return (
-    <form action={formAction} className="flex w-full flex-col gap-3 text-left" aria-label="Ingresar el código de 6 dígitos">
+    <form action={formAction} className="flex w-full flex-col gap-3 text-left" aria-label="Ingresar el código del correo">
       <p className="text-center text-[13.5px] text-textMuted">{help}</p>
       <input type="hidden" name="flow" value={flow} />
       <input type="hidden" name="email" value={email} />
@@ -30,11 +30,11 @@ export function EmailCodeForm({ flow, email }: { flow: "recovery" | "signup"; em
         name="code"
         inputMode="numeric"
         autoComplete="one-time-code"
-        pattern="\d{6}"
-        maxLength={6}
+        pattern="[0-9]{6}|[0-9]{8}"
+        maxLength={8}
         required
-        placeholder="123456"
-        aria-label="Código de 6 dígitos"
+        placeholder="12345678"
+        aria-label="Código del correo"
         className="text-center font-display text-2xl font-semibold tracking-[0.4em]"
       />
       {state.error && <FormErrorBox message={state.error} />}
