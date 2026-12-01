@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { ButtonLink } from "@/components/auth/public-links";
 
 const LINKS = [
   { href: "#producto", label: "Producto" },
@@ -11,7 +10,7 @@ const LINKS = [
   { href: "/planes", label: "Planes" },
 ] as const;
 
-/** Encabezado fijo de la landing: anclas a cada escena (scroll suave con «sin reducir movimiento») y los dos accesos. */
+/** Encabezado fijo de la landing: anclas a cada escena (scroll suave con «sin reducir movimiento»). */
 export function SiteHeader() {
   return (
     <header className="tf-header sticky top-0 z-40 backdrop-blur">
@@ -38,14 +37,6 @@ export function SiteHeader() {
           <a href="#recorrido-pantallas" className="inline-flex min-h-11 items-center rounded-md px-3 text-[14.5px] font-[650] text-textSecondary transition-colors duration-200 hover:bg-paperDeep hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Cómo funciona</a>
           <a href="/planes" className="inline-flex min-h-11 items-center rounded-md px-3 text-[14.5px] font-[650] text-textSecondary transition-colors duration-200 hover:bg-paperDeep hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Planes</a>
         </nav>
-        <div className="flex items-center gap-1.5 nav:gap-2">
-          <ButtonLink href="/login" variant="ghost" className="tf-ctl whitespace-nowrap px-3 nav:px-[18px] nav:text-[14.5px]">
-            Iniciar sesión
-          </ButtonLink>
-          <ButtonLink href="/crear-cuenta" variant="accent" className="tf-ctl whitespace-nowrap px-3 nav:px-[18px] nav:text-[14.5px]">
-            Crear cuenta
-          </ButtonLink>
-        </div>
       </div>
     </header>
   );

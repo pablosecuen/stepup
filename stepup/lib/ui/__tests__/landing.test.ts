@@ -33,12 +33,13 @@ test("las escenas aparecen en el orden de la narrativa y cada ancla del encabeza
   for (const id of ["producto", "agenda", "recorrido", "calendario", "alumnos", "cobros", "como-funciona", "seguridad", "empezar"]) assert.ok(ids.has(id), id);
 });
 
-test("accesos: «Crear cuenta» y «Iniciar sesión» en el encabezado, el héroe y el cierre, hacia las rutas reales", () => {
-  for (const source of [HEADER, SECTIONS]) {
+test("accesos: «Crear cuenta» y «Iniciar sesión» en el héroe y el cierre, sin duplicarlos en el encabezado", () => {
+  for (const source of [SECTIONS]) {
     assert.match(source, /href="\/crear-cuenta"/);
     assert.match(source, /href="\/login"/);
   }
   assert.ok((SECTIONS.match(/href="\/crear-cuenta"/g) ?? []).length >= 2, "héroe y cierre");
+  assert.ok(!HEADER.includes('href="/login"') && !HEADER.includes('href="/crear-cuenta"'));
   assert.match(HEADER, /sticky top-0/);
   assert.match(HEADER, /min-h-11/, "objetivos de 44 px en el encabezado");
 });
