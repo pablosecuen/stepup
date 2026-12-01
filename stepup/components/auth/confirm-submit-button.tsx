@@ -13,7 +13,7 @@ export function ConfirmSubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" size="lg" block busy={pending} disabled={pending}>
+    <Button type="submit" size="lg" block className="self-center" busy={pending} disabled={pending}>
       {pending ? "Confirmando…" : label}
     </Button>
   );
