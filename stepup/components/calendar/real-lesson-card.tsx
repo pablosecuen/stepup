@@ -124,7 +124,7 @@ export function RealLessonCard({ positioned, isElapsed, isActiveReplacement, isI
   // Tarjetas de UNA línea (clases cortas): la hora de inicio o el estado importante van ANTES del nombre cuando entran con la palabra completa (el teléfono ensancha la columna para eso: `mobileLaneNeedPx`).
   // Clase cerrada que no se dictó (cancelada tarde, ausencias, feriado): además del texto de la tarjeta ancha y del detalle, un ícono «no se dictó» que acompaña a la hora en las angostas (el estado nunca va sólo por color ni sólo por tooltip).
   const notHeld = item.status === "completed" && !!item.closedOutcome;
-  const singleLineMeta = narrowMeta({ timeLabel, facts: stateFacts });
+  const singleLineMeta = narrowMeta({ timeLabel: "", facts: stateFacts });
   // Escritorio: el ícono de grupo/entrenamiento (si el carril lo muestra) también gasta ancho delante del nombre.
   const inlineNeedPx = inlineMetaNeedPx(mobileWeek ? shownWords : [firstWord(narrowName)], mobileWeek ? (nameFontPx ?? 10.5) : 11, singleLineMeta, (mobileWeek ? 12 : 16) + ((groupSize || isTraining || notHeld) && (mobileWeek || cardWidth >= 36) ? SINGLE_LINE_ICON_PX : 0));
   const showInlineMeta = mobileWeek ? cardWidth + 2 >= inlineNeedPx && inlineNeedPx <= LANE_MAX_WITH_META_PX : cardWidth >= inlineNeedPx;
@@ -189,7 +189,6 @@ export function RealLessonCard({ positioned, isElapsed, isActiveReplacement, isI
             {height >= 22 && <span className="truncate text-[10px] font-bold leading-[10px]" style={{color:textColor}}>{title}</span>}
             <span className="flex min-w-0 items-center gap-1 text-[10px] font-semibold leading-[10px]" style={{color:secondaryColor}}>
               <ArrowPathIcon className="h-2.5 w-2.5 shrink-0" aria-hidden />
-              <span className="shrink-0 tf-num">{timeLabel}</span>
               {height >= 22 && cardWidth >= 100 && <span>Reprog.</span>}
             </span>
             {height < 22 && <span className="min-w-0 truncate text-[10px] font-bold leading-[10px]" style={{color:textColor}}>{title}</span>}
@@ -202,7 +201,7 @@ export function RealLessonCard({ positioned, isElapsed, isActiveReplacement, isI
               <span className="min-w-0 truncate">{narrowName}</span>
             </span>
             <span className="block min-w-0 truncate text-[11px] font-medium leading-[13px]" style={{ color: secondaryColor }}>
-              {wideMeta({ timeLabel, groupSize, tags: stateTexts })}
+              {wideMeta({ timeLabel: "", groupSize, tags: stateTexts })}
             </span>
           </span>
         )}
@@ -222,7 +221,7 @@ export function RealLessonCard({ positioned, isElapsed, isActiveReplacement, isI
             </span>
             <span className={`flex min-w-0 items-center gap-0.5 font-semibold leading-3 text-[10px]`} style={{ color: secondaryColor }}>
               {mobileWeek && icons}
-              <span className="min-w-0 truncate">{narrowMeta({ timeLabel, facts: stateFacts })}</span>
+              <span className="min-w-0 truncate">{narrowMeta({ timeLabel: "", facts: stateFacts })}</span>
             </span>
           </span>
         )}

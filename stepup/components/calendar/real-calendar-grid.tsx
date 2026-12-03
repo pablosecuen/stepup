@@ -183,7 +183,7 @@ export function RealCalendarGrid({ dayKeys, items, density, onGridFitChange, res
   const labelSources = new Map<string, LabelSource>();
   for (const item of visible) {
     const facts = { status: item.status, ...stateOf(item) };
-    labelSources.set(item.id, { id: item.id, title: lessonTitle(item), timeText: isMobile ? "" : instantTimeLabel(item.start), stateText: compactStateTag(facts, true) });
+    labelSources.set(item.id, { id: item.id, title: lessonTitle(item), timeText: "", stateText: compactStateTag(facts, true) });
   }
   const gridHeightPx = HOURS.length * hourHeightPx;
   // Si algún día de la vista está bloqueado entero, todos los encabezados reservan la línea del rótulo (así los números de los días no quedan a distinta altura).

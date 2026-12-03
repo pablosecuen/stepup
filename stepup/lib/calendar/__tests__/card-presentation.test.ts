@@ -206,8 +206,8 @@ test("cableado de la tarjeta: texto sólo dentro del bloque, líneas truncadas, 
   assert.doesNotMatch(block, /overflow-visible|whitespace-nowrap(?! )|\[overflow-wrap/, "sin desbordes visibles");
   // el nombre se escribe según el ancho (completo, primera palabra, iniciales) y el estado importante nunca depende sólo del color
   assert.match(grid, /nameForWidth\(title, cardWidth\)/);
-  assert.match(grid, /narrowMeta\(\{ timeLabel, facts: stateFacts \}\)/);
-  assert.match(grid, /wideMeta\(\{ timeLabel, groupSize, tags: stateTexts \}\)/);
+  assert.match(grid, /narrowMeta\(\{ timeLabel: "", facts: stateFacts \}\)/);
+  assert.match(grid, /wideMeta\(\{ timeLabel: "", groupSize, tags: stateTexts \}\)/);
   assert.match(grid, /<UserGroupIcon/, "las clases grupales llevan su ícono");
   // accesibilidad: nombre completo siempre, descripción sólo con el tooltip visible
   assert.match(grid, /aria-label=\{ariaLabelOf\(/);

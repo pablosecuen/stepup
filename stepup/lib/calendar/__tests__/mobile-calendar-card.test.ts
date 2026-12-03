@@ -61,3 +61,16 @@ test("a not-held result retains the status indicator and a cancelled card remain
   assert.match(notHeld, /aria-label="[^"]*(Cancelada tarde|Canc\. tarde|no se dictó)/i, "el resultado real sigue en el nombre accesible");
   assert.doesNotMatch(render({ ...base, studentName: "Ana Pons", status: "cancelled" }), /repeating-linear-gradient|background-image/);
 });
+
+
+test("desktop week and day cards do not repeat the hour, including compact rescheduled cards", () => {
+  const DesktopCard = (dependencies["./real-lesson-card"] as { RealLessonCard: typeof import("../../../components/calendar/real-lesson-card").RealLessonCard }).RealLessonCard;
+  for (const dayRow of [false, true]) for (const height of [18, 24, 48, 90]) for (const status of ["scheduled", "rescheduled"]) {
+    const item = { ...base, status: status as CalendarViewItem["status"] };
+    const positioned = { ...layout.layoutDayItems([item], 50)[0], height };
+    const html = renderToStaticMarkup(createElement(DesktopCard, { positioned, dayRow, columnWidthPx: 200, isElapsed: false, isActiveReplacement: false, onSelect() {} }));
+    assert.match(html, /aria-label="[^"]*17:00/);
+    assert.doesNotMatch(html.replace(/<[^>]+>/g, " "), /17:00|18:00/);
+    assert.match(html.replace(/<[^>]+>/g, " "), /Alejandro/);
+  }
+});
