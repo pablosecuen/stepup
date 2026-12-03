@@ -1,4 +1,5 @@
 "use server";
+import { instantRangesOverlap } from '@/lib/calendar-conflicts';
 import {replacementPreviewKey} from '@/lib/calendar/change-preview';
 import {requireAuthenticatedDbContext} from '@/lib/db/server-context';import {revalidatePath} from 'next/cache';import {loadCalendarViewForRange} from '@/lib/calendar/view';import {occupiesAgendaSlot} from '@/lib/calendar/agenda';import {listStudents} from '@/lib/repositories/students';import {getTeacherAvailability} from '@/lib/repositories/teacher-availability';import {evaluateAvailability} from '@/lib/calendar/availability';import {calendarEditPayload} from '@/lib/calendar/parity';import {localDateTimeToInstantIso} from '@/lib/calendar/timezone';import {actionErrorMessage} from '@/lib/errors/action-error';
 export async function rescheduleWithAvailabilityAction(input:{id:string;originalStart:string;date:string;hour:number;minute:number;operationId:string;allowBlocked?:boolean;replace?:boolean;replacementKey?:string}){
@@ -8,7 +9,7 @@ export async function rescheduleWithAvailabilityAction(input:{id:string;original
  const start=localDateTimeToInstantIso({date:input.date,hour:input.hour,minute:input.minute,timeZone:'America/Argentina/Buenos_Aires'});const end=new Date(Date.parse(start)+Date.parse(item.end)-Date.parse(item.start)).toISOString();
  const [others,availability,students]=await Promise.all([loadCalendarViewForRange(ctx,new Date(Date.parse(start)-86400000),new Date(Date.parse(end)+86400000),undefined,{includeTestData:true}),getTeacherAvailability(ctx),listStudents(ctx)]);
  const evaluation=evaluateAvailability(start,end,availability);if(!evaluation.isAvailable&&!input.allowBlocked)return {error:`Este horario está bloqueado: ${evaluation.label??'no disponible'}.`,confirmation:'blocked' as const};
- const collisions=others.filter(i=>i.id!==item.id&&occupiesAgendaSlot(i)&&i.start<end&&i.end>start);
+ const collisions=others.filter(i=>i.id!==item.id&&occupiesAgendaSlot(i)&&instantRangesOverlap(i.start,i.end,start,end));
  const replacementKey=replacementPreviewKey(collisions);
  if(collisions.length&&(!input.replace||input.replacementKey!==replacementKey))return {error:`El horario está ocupado por ${collisions.map(i=>i.studentName).join(', ')}. Reemplazar cancela esas clases y deja un aviso en cada ficha.`,confirmation:'replace' as const,replacementKey};
  const ids=[...new Set([...(item.studentId?[item.studentId]:[]),...item.participantIds])];const byId=new Map(students.map(s=>[s.id,s]));

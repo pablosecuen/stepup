@@ -11,6 +11,12 @@ export interface TimeRange {
   end: Date;
 }
 
+/** Compara instantes, no el texto ISO: +00:00 y .000Z pueden representar la misma hora. Los extremos contiguos no se superponen. */
+export function instantRangesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
+  const a = Date.parse(aStart), b = Date.parse(aEnd), c = Date.parse(bStart), d = Date.parse(bEnd);
+  return [a, b, c, d].every(Number.isFinite) && a < b && c < d && a < d && c < b;
+}
+
 export interface ScheduledRange extends TimeRange {
   id: string;
 }
