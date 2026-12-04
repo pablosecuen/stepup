@@ -134,6 +134,8 @@ export function ParticipantCard({
   onComplete,
   onOmit,
   actionError,
+  isFinalized = false,
+  saveDisabled = false,
 }: {
   studentId: string;
   name: string;
@@ -152,6 +154,8 @@ export function ParticipantCard({
   onComplete: () => void;
   onOmit: () => void;
   actionError?: string;
+  isFinalized?: boolean;
+  saveDisabled?: boolean;
 }) {
   const statusBadge =
     status === "completed" ? (
@@ -212,12 +216,12 @@ export function ParticipantCard({
 
           <div className="flex flex-col gap-2.5 sm:max-w-sm">
             {actionError && <p id={`error-participante-${studentId}`} role="alert" tabIndex={-1} className={`text-[14px] font-semibold text-bad ${SCROLL_ANCHOR_CLASS}`}>{actionError}</p>}
-            <Button variant="primary" onClick={onComplete} busy={busy} disabled={busy} aria-describedby={actionError ? `error-participante-${studentId}` : undefined}>
-              {busy ? "Guardando..." : "Completar alumno"}
+            <Button variant="primary" onClick={onComplete} busy={busy} disabled={busy || saveDisabled} aria-describedby={actionError ? `error-participante-${studentId}` : undefined}>
+              {busy ? "Guardando..." : isFinalized ? "Guardar cambios" : "Completar alumno"}
             </Button>
-            <Button variant="secondary" onClick={onOmit} disabled={busy} aria-label={`Omitir por ahora a ${name}`}>
+            {!isFinalized && <Button variant="secondary" onClick={onOmit} disabled={busy} aria-label={`Omitir por ahora a ${name}`}>
               Omitir por ahora
-            </Button>
+            </Button>}
           </div>
         </div>
       )}
@@ -280,6 +284,7 @@ export function RegistrationWorkspace({
   const [attendanceErrorId, setAttendanceErrorId] = useState<string | null>(null);
   const [bulkAttendance, setBulkAttendance] = useState<BulkAttendanceMode | null>(null);
   const [homeworkErrorId, setHomeworkErrorId] = useState<string | null>(null);
+  const [finalizedElsewhere, setFinalizedElsewhere] = useState(false);
   const [busyParticipantId, setBusyParticipantId] = useState<string | null>(null);
   const [scrollRequest, setScrollRequest] = useState<{ anchor: string; nonce: number; focus?: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -369,7 +374,7 @@ export function RegistrationWorkspace({
   const homeworkFields = homeworkFieldsFor({ supportsHomework, assignsHomework, isGroup });
   const completedCount = Object.values(statusByStudentId).filter((s) => s === "completed").length;
   const allComplete = participants.every((p) => statusByStudentId[p.studentId] === "completed");
-  const isFinalized = registration.status === "completed";
+  const isFinalized = registration.status === "completed" || finalizedElsewhere;
   // Cuando el resultado no implica que la actividad se dictó (profesora ausente, feriado sin excepción — ver `lib/lessons/adhoc.ts`), no hay
   // asistencia/evaluación/tarea que completar: el servidor ya insertó a todos los participantes como `completed` (`start_lesson_registration`),
   // así que acá sólo hace falta ocultar las secciones que no aplican, mismo criterio que `classHeld` en el móvil (que ni las muestra).
@@ -434,6 +439,7 @@ export function RegistrationWorkspace({
 
   /** «Completar alumno» / «Omitir por ahora» de un participante de un grupo: guarda sus datos y pasa al próximo alumno pendiente. */
   function saveParticipant(studentId: string, nextStatus: "completed" | "omitted") {
+    if (isFinalized) { handleFinalize(); return; }
     setError(null);
     setProgressSaved(false);
     setParticipantActionError(null);
@@ -465,6 +471,7 @@ export function RegistrationWorkspace({
       try {
         await flushPendingCaptions();
         const result = await guardNetwork(() => saveParticipantAction(buildSaveParticipantInput(registration.id, studentId, form, nextStatus, liveContent)));
+        if (result.registrationFinalized) setFinalizedElsewhere(true);
         if (result.error) {
           showParticipantError(studentId, result.error);
           return;
@@ -482,6 +489,7 @@ export function RegistrationWorkspace({
 
   /** «Guardar progreso»: guarda TODO lo cargado sin finalizar (contenido, duración, tarea y los datos de cada alumno, sin cambiar su estado). */
   function handleSaveProgress() {
+    if (isFinalized) { handleFinalize(); return; }
     setError(null);
     setProgressSaved(false);
     const { content: liveContent, forms: liveForms } = takePendingDrafts();
@@ -498,12 +506,14 @@ export function RegistrationWorkspace({
         homeworkDueDate: homeworkFields.common ? commonHomeworkDueDate || null : undefined,
         ...headerTimes,
       }));
+      if (draft.registrationFinalized) setFinalizedElsewhere(true);
       if (draft.error) {
         showError(draft.error);
         return;
       }
       for (const p of participants) {
         const result = await guardNetwork(() => saveParticipantAction(buildSaveParticipantInput(registration.id, p.studentId, liveForms[p.studentId], null)));
+        if (result.registrationFinalized) setFinalizedElsewhere(true);
         if (result.error) {
           showError(result.error);
           return;
@@ -711,8 +721,10 @@ export function RegistrationWorkspace({
               attendanceError={attendanceErrorId === p.studentId}
               homeworkError={homeworkErrorId === p.studentId}
               actionError={participantActionError?.studentId === p.studentId ? participantActionError.message : undefined}
-              busy={busyParticipantId === p.studentId}
-              onComplete={() => saveParticipant(p.studentId, "completed")}
+              busy={isFinalized ? pending : busyParticipantId === p.studentId}
+              isFinalized={isFinalized}
+              saveDisabled={isFinalized && !editOperationId}
+              onComplete={isFinalized ? handleFinalize : () => saveParticipant(p.studentId, "completed")}
               onOmit={() => saveParticipant(p.studentId, "omitted")}
             />
           ))}
@@ -746,7 +758,7 @@ export function RegistrationWorkspace({
             <li>Total de participantes: {summary.total}</li>
             <li>Tareas personalizadas: {summary.personalizedHomework}</li>
           </ul>
-          {!allComplete && <p className="text-[14.5px] font-semibold text-warn">Faltan {missingCount} alumno(s) por completar para poder finalizar.</p>}
+          {!isFinalized && !allComplete && <p className="text-[14.5px] font-semibold text-warn">Faltan {missingCount} alumno(s) por completar para poder finalizar.</p>}
         </Block>
       )}
 
@@ -759,7 +771,7 @@ export function RegistrationWorkspace({
 
       {/* 9) Acciones. Grupo incompleto: «Guardar progreso» + cuántos faltan; completo o clase individual: un solo botón principal. */}
       <div className="flex flex-col items-start gap-2.5">
-        {countsAsClass && isGroup && !allComplete ? (
+        {countsAsClass && isGroup && !isFinalized && !allComplete ? (
           <>
             <Button variant="primary" size="lg" onClick={handleSaveProgress} busy={pending && busyParticipantId === null} disabled={pending}>
               {pending && busyParticipantId === null ? "Guardando..." : "Guardar progreso"}

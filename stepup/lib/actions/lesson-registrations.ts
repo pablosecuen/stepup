@@ -28,6 +28,8 @@ import { resolveRegistrationBilling, saveRegistrationBillingResolution } from "@
 import { actionErrorMessage } from "@/lib/errors/action-error";
 import { registrationIdentity } from "@/lib/lessons/registration-identity";
 
+import { isFinalizedRegistrationWriteError, REGISTRATION_FINALIZED_MESSAGE } from "@/lib/lessons/registration-state";
+
 const TIMEZONE = "America/Argentina/Buenos_Aires";
 
 // Server Actions — Registro de clases. Nunca reciben `ownerId` del
@@ -43,6 +45,8 @@ import { validatePedagogicalContent, type PedagogicalContentInput } from "@/lib/
 import { saveLessonContentDraft } from "@/lib/repositories/lesson-registrations";
 
 export interface ActionResult<T = undefined> {
+  /** La página conservó un borrador abierto mientras el registro se finalizaba. */
+  registrationFinalized?: true;
   error?: string;
   data?: T;
 }
@@ -239,6 +243,7 @@ export async function saveParticipantAction(input: SaveParticipantActionInput): 
       homeworkReviews: input.homeworkReviews,
     });
   } catch (error) {
+    if (isFinalizedRegistrationWriteError(error)) return { error: REGISTRATION_FINALIZED_MESSAGE, registrationFinalized: true };
     if (error instanceof LessonRegistrationNotFoundError) return { error: "Registro no encontrado." };
     return { error: actionErrorMessage("lesson-registrations", error) };
   }
@@ -481,6 +486,7 @@ export async function saveLessonContentDraftAction(input: { lessonRegistrationId
     const times = startIso && duration ? { actualStartedAt: startIso, actualEndedAt: new Date(new Date(startIso).getTime() + duration * 60_000).toISOString() } : {};
     await saveLessonContentDraft(ctx, input.lessonRegistrationId, input.content, { homeworkDescription: input.homeworkDescription, homeworkDueDate: input.homeworkDueDate, ...times });
   } catch (error) {
+    if (isFinalizedRegistrationWriteError(error)) return { error: REGISTRATION_FINALIZED_MESSAGE, registrationFinalized: true };
     return { error: actionErrorMessage("lesson-registrations", error) };
   }
   revalidatePath("/registro");

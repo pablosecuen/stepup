@@ -1,3 +1,4 @@
+import { isFinalizedRegistrationWriteError, REGISTRATION_FINALIZED_MESSAGE } from "../lessons/registration-state.ts";
 import { NETWORK_ERROR_MESSAGE, isNetworkFailure } from "../actions/network-guard.ts";
 import { quotaErrorMessage } from "./quota-message.ts";
 import { BILLING_LIMITED_CODE, BILLING_LIMITED_DB_CODE, LIMITED_MODE_USER_MESSAGE } from "./limited-mode-message.ts";
@@ -65,6 +66,7 @@ function readStringField(value: unknown, key: string): string | null {
 
 /** Mensaje apto para mostrar a partir de CUALQUIER valor capturado en un `catch`. */
 export function domainErrorMessage(error: unknown): string {
+  if (isFinalizedRegistrationWriteError(error)) return REGISTRATION_FINALIZED_MESSAGE;
   if (isNetworkFailure(error)) return NETWORK_ERROR_MESSAGE;
 
   const message = error instanceof Error ? error.message : readStringField(error, "message");

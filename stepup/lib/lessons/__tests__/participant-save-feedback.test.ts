@@ -6,11 +6,13 @@ import { hasResolvedAttendanceStatus } from '../attendance.ts';
 
 const source = readFileSync(new URL('../../../app/(app)/registro/[calendarLessonId]/registration-workspace.tsx', import.meta.url), 'utf8');
 const handler = source.slice(source.indexOf('  function saveParticipant('), source.indexOf('  const headerTimes'));
-function harness(options: { attendance?: string | null; homework?: boolean; validContent?: boolean; failure?: 'server' | 'throw' | 'caption' } = {}) {
+function harness(options: { attendance?: string | null; homework?: boolean; validContent?: boolean; failure?: 'server' | 'throw' | 'caption' | 'finalized'; finalized?: boolean } = {}) {
+  const modeChanges: boolean[] = [];
   const messages: { message: string; anchor?: string }[] = [], busy: (string | null)[] = [], saved: string[] = [], requests: Promise<void>[] = [];
   const form = { attendanceStatus: options.attendance === undefined ? 'presente' : options.attendance, individualObservation: 'Observación que debe conservarse', strengths: ['fortaleza'] };
   let failure = options.failure, writes = 0;
   const deps = {
+    isFinalized: options.finalized ?? false, handleFinalize: () => saved.push("atomic-edit"), setFinalizedElsewhere: (value: boolean) => modeChanges.push(value),
     setError() {}, setProgressSaved() {}, setParticipantActionError() {},
     takePendingDrafts: () => ({ content: { topics: [] }, forms: { qa: form } }),
     validatePedagogicalContent: () => options.validContent !== false,
@@ -26,6 +28,7 @@ function harness(options: { attendance?: string | null; homework?: boolean; vali
     saveParticipantAction: async (input: { observation: string }) => {
       writes++;
       assert.equal(input.observation, form.individualObservation);
+      if (failure === 'finalized') return { error: 'Usá Guardar cambios', registrationFinalized: true };
       if (failure === 'throw') throw Error('unexpected failure');
       return failure === 'server' ? { error: 'El servidor no pudo guardar' } : {};
     },
@@ -35,7 +38,7 @@ function harness(options: { attendance?: string | null; homework?: boolean; vali
   };
   const js = ts.transpileModule(handler, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const run = new Function('deps', `const {${Object.keys(deps).join(',')}} = deps; ${js}; return saveParticipant;`)(deps) as (id: string, status: string) => void;
-  return { messages, busy, saved, form, writes: () => writes, recover: () => { failure = undefined; }, async submit() { run('qa', 'completed'); await Promise.all(requests.splice(0)); } };
+  return { messages, busy, saved, form, modeChanges, writes: () => writes, recover: () => { failure = undefined; }, async submit() { run('qa', 'completed'); await Promise.all(requests.splice(0)); } };
 }
 
 test('missing attendance and homework explain the blocked completion and target the actual pending field', async () => {
@@ -60,4 +63,16 @@ test('server errors, exceptions and caption failures unblock retry and preserve 
 });
 test('valid ungraded completion saves once and advances to the next participant', async () => {
   const h = harness(); await h.submit(); assert.equal(h.writes(), 1); assert.deepEqual(h.saved, ['qa']); assert.equal(h.messages.length, 0);
+});
+
+
+test('already finalized participants route to the atomic edit instead of the draft save', async () => {
+  const h = harness({ finalized: true, attendance: null }); await h.submit();
+  assert.deepEqual(h.saved, ['atomic-edit']); assert.equal(h.writes(), 0);
+});
+test('a concurrent finalization switches to edit mode without losing the pending observation', async () => {
+  const h = harness({ failure: 'finalized' }); await h.submit();
+  assert.deepEqual(h.modeChanges, [true]); assert.equal(h.saved.length, 0);
+  assert.equal(h.form.individualObservation, 'Observación que debe conservarse');
+  assert.equal(h.busy.at(-1), null);
 });
