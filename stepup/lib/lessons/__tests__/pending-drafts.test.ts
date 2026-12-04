@@ -121,5 +121,5 @@ test("cableado: los tres guardados del registro guardan antes la descripción de
   assert.match(files, /captionFlushers\.add\(flush\)/);
   assert.match(files, /if \(inflight\.current\) return inflight\.current;/, "un solo guardado a la vez");
   const ws = read("app/(app)/registro/[calendarLessonId]/registration-workspace.tsx");
-  assert.equal([...ws.matchAll(/startTransition\(async \(\) => \{\n\s+await flushPendingCaptions\(\);/g)].length, 3);
+  assert.equal([...ws.matchAll(/startTransition\(async \(\) => \{\n\s+(?:try \{\n\s+)?await flushPendingCaptions\(\);/g)].length, 3);
 });

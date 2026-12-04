@@ -133,6 +133,7 @@ export function ParticipantCard({
   busy,
   onComplete,
   onOmit,
+  actionError,
 }: {
   studentId: string;
   name: string;
@@ -150,6 +151,7 @@ export function ParticipantCard({
   busy: boolean;
   onComplete: () => void;
   onOmit: () => void;
+  actionError?: string;
 }) {
   const statusBadge =
     status === "completed" ? (
@@ -180,6 +182,7 @@ export function ParticipantCard({
 
       {isOpen && (
         <div className="flex flex-col gap-5 border-t-[1.5px] border-border p-4 nav:p-5">
+          <div id={`asistencia-${studentId}`} tabIndex={-1} className={SCROLL_ANCHOR_CLASS}>
           <AttendanceChoice
             studentName={name}
             status={form.attendanceStatus}
@@ -188,8 +191,10 @@ export function ParticipantCard({
             onLateMinutesChange={(lateMinutes) => onFormChange({ lateMinutes })}
             showMissingError={attendanceError}
           />
+          </div>
 
-          {supportsHomework && showsPendingHomeworkReview({ isGroup: true, attendanceStatus: form.attendanceStatus }) && (
+          {supportsHomework && pendingHomework.length > 0 && showsPendingHomeworkReview({ isGroup: true, attendanceStatus: form.attendanceStatus }) && (
+            <div id={`tarea-pendiente-${studentId}`} tabIndex={-1} className={SCROLL_ANCHOR_CLASS}>
             <PendingHomeworkReview
               tasks={pendingHomework}
               studentId={studentId}
@@ -198,6 +203,7 @@ export function ParticipantCard({
               onSelect={(taskId, outcome) => onFormChange({ homeworkReviews: { ...form.homeworkReviews, [homeworkReviewSelectionKey(taskId, studentId)]: outcome } })}
               showMissingError={homeworkError}
             />
+            </div>
           )}
 
           <EvaluationFields studentName={name} studentId={studentId} form={form} onChange={onFormChange} />
@@ -205,7 +211,8 @@ export function ParticipantCard({
           {assignsHomework && <PersonalizedHomework studentName={name} studentId={studentId} form={form} onChange={onFormChange} />}
 
           <div className="flex flex-col gap-2.5 sm:max-w-sm">
-            <Button variant="primary" onClick={onComplete} busy={busy} disabled={busy}>
+            {actionError && <p id={`error-participante-${studentId}`} role="alert" tabIndex={-1} className={`text-[14px] font-semibold text-bad ${SCROLL_ANCHOR_CLASS}`}>{actionError}</p>}
+            <Button variant="primary" onClick={onComplete} busy={busy} disabled={busy} aria-describedby={actionError ? `error-participante-${studentId}` : undefined}>
               {busy ? "Guardando..." : "Completar alumno"}
             </Button>
             <Button variant="secondary" onClick={onOmit} disabled={busy} aria-label={`Omitir por ahora a ${name}`}>
@@ -274,9 +281,22 @@ export function RegistrationWorkspace({
   const [bulkAttendance, setBulkAttendance] = useState<BulkAttendanceMode | null>(null);
   const [homeworkErrorId, setHomeworkErrorId] = useState<string | null>(null);
   const [busyParticipantId, setBusyParticipantId] = useState<string | null>(null);
-  const [scrollRequest, setScrollRequest] = useState<{ anchor: string; nonce: number } | null>(null);
+  const [scrollRequest, setScrollRequest] = useState<{ anchor: string; nonce: number; focus?: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [participantActionError, setParticipantActionError] = useState<{ studentId: string; message: string } | null>(null);
+
+  function requestErrorFocus(anchor: string) {
+    setScrollRequest((current) => ({ anchor, focus: true, nonce: (current?.nonce ?? 0) + 1 }));
+  }
+  function showError(message: string) {
+    setError(message);
+    requestErrorFocus("registro-error");
+  }
+  function showParticipantError(studentId: string, message: string, anchor = `error-participante-${studentId}`) {
+    setParticipantActionError({ studentId, message });
+    requestErrorFocus(anchor);
+  }
   const [durationMinutes, setDurationMinutes] = useState(() => String(initialDurationMinutes({ actualStartedAt: registration.actualStartedAt, actualEndedAt: registration.actualEndedAt, scheduledStartAt, scheduledEndAt })));
   const [commonHomeworkDescription, setCommonHomeworkDescription] = useState(registration.homeworkDescription ?? "");
   const [commonHomeworkDueDate, setCommonHomeworkDueDate] = useState(registration.homeworkDueDate ?? "");
@@ -359,6 +379,7 @@ export function RegistrationWorkspace({
   function handleParticipantFormChange(studentId: string, patch: ParticipantFormPatch) {
     setFormByStudentId((prev) => ({ ...prev, [studentId]: { ...prev[studentId], ...(typeof patch === "function" ? patch(prev[studentId]) : patch) } }));
     setProgressSaved(false);
+    if (participantActionError?.studentId === studentId) setParticipantActionError(null);
     if (typeof patch === "function") return;
     if ("attendanceStatus" in patch && attendanceErrorId === studentId) setAttendanceErrorId(null);
     if ("homeworkReviews" in patch && homeworkErrorId === studentId) setHomeworkErrorId(null);
@@ -407,6 +428,7 @@ export function RegistrationWorkspace({
     if (!scrollRequest) return;
     const target = document.getElementById(scrollRequest.anchor);
     if (!target) return;
+    if (scrollRequest.focus) target.focus({ preventScroll: true });
     return scrollElementToTop(target);
   }, [scrollRequest]);
 
@@ -414,20 +436,23 @@ export function RegistrationWorkspace({
   function saveParticipant(studentId: string, nextStatus: "completed" | "omitted") {
     setError(null);
     setProgressSaved(false);
+    setParticipantActionError(null);
     // Lo escrito en los campos «agregar» se incorpora ANTES de guardar (nunca se pierde un texto pendiente).
     const { content: liveContent, forms: liveForms } = takePendingDrafts();
     if (!validatePedagogicalContent(liveContent)) {
-      setError("Completá o eliminá los temas, objetivos o actividades que quedaron vacíos.");
+      showError("Completá o eliminá los temas, objetivos o actividades que quedaron vacíos.");
       return;
     }
     const form = liveForms[studentId];
     if (nextStatus === "completed") {
       if (!hasResolvedAttendanceStatus(form.attendanceStatus)) {
         setAttendanceErrorId(studentId);
+        showParticipantError(studentId, "Falta indicar la asistencia de este alumno.", `asistencia-${studentId}`);
         return;
       }
       if (blockingTasksFor(studentId).length > 0) {
         setHomeworkErrorId(studentId);
+        showParticipantError(studentId, "Falta elegir qué pasó con la tarea anterior.", `tarea-pendiente-${studentId}`);
         return;
       }
     }
@@ -437,14 +462,19 @@ export function RegistrationWorkspace({
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setBusyParticipantId(studentId);
     startTransition(async () => {
-      await flushPendingCaptions();
-      const result = await guardNetwork(() => saveParticipantAction(buildSaveParticipantInput(registration.id, studentId, form, nextStatus, liveContent)));
-      setBusyParticipantId(null);
-      if (result.error) {
-        setError(result.error);
-        return;
+      try {
+        await flushPendingCaptions();
+        const result = await guardNetwork(() => saveParticipantAction(buildSaveParticipantInput(registration.id, studentId, form, nextStatus, liveContent)));
+        if (result.error) {
+          showParticipantError(studentId, result.error);
+          return;
+        }
+        handleParticipantSaved(studentId, nextStatus);
+      } catch {
+        showParticipantError(studentId, "No se pudo guardar. Lo que escribiste sigue acá; volvé a intentar.");
+      } finally {
+        setBusyParticipantId(null);
       }
-      handleParticipantSaved(studentId, nextStatus);
     });
   }
 
@@ -456,7 +486,7 @@ export function RegistrationWorkspace({
     setProgressSaved(false);
     const { content: liveContent, forms: liveForms } = takePendingDrafts();
     if (!validatePedagogicalContent(liveContent)) {
-      setError("Completá o eliminá los temas, objetivos o actividades que quedaron vacíos.");
+      showError("Completá o eliminá los temas, objetivos o actividades que quedaron vacíos.");
       return;
     }
     startTransition(async () => {
@@ -469,13 +499,13 @@ export function RegistrationWorkspace({
         ...headerTimes,
       }));
       if (draft.error) {
-        setError(draft.error);
+        showError(draft.error);
         return;
       }
       for (const p of participants) {
         const result = await guardNetwork(() => saveParticipantAction(buildSaveParticipantInput(registration.id, p.studentId, liveForms[p.studentId], null)));
         if (result.error) {
-          setError(result.error);
+          showError(result.error);
           return;
         }
       }
@@ -489,7 +519,7 @@ export function RegistrationWorkspace({
     setError(null);
     const { content: liveContent, forms: liveForms } = takePendingDrafts();
     if (countsAsClass && !validatePedagogicalContent(liveContent)) {
-      setError("Completá o eliminá los temas, objetivos o actividades que quedaron vacíos.");
+      showError("Completá o eliminá los temas, objetivos o actividades que quedaron vacíos.");
       return;
     }
     // Clase individual: «Guardar registro» completa al único alumno — mismas exigencias que «Completar alumno» (la asistencia no se pregunta).
@@ -497,7 +527,7 @@ export function RegistrationWorkspace({
       const studentId = participants[0].studentId;
       if (blockingTasksFor(studentId).length > 0) {
         setHomeworkErrorId(studentId);
-        setError("Falta elegir qué pasó con la tarea anterior.");
+        showError("Falta elegir qué pasó con la tarea anterior.");
         return;
       }
     }
@@ -523,7 +553,7 @@ export function RegistrationWorkspace({
           participants: participants.map((p) => buildEditParticipantInput(p.studentId, liveForms[p.studentId])),
         }));
         if (result.error) {
-          setError(result.error);
+          showError(result.error);
           return;
         }
         // Recién ahora, con la respuesta exitosa confirmada, se limpia el borrador — un error nunca llega hasta acá, así que el mismo
@@ -540,14 +570,14 @@ export function RegistrationWorkspace({
         const form = liveForms[p.studentId];
         const result = await guardNetwork(() => saveParticipantAction(buildSaveParticipantInput(registration.id, p.studentId, form, countsAsClass && !isGroup ? "completed" : null)));
         if (result.error) {
-          setError(result.error);
+          showError(result.error);
           return;
         }
       }
 
       const result = await guardNetwork(() => finalizeRegistrationAction({ lessonRegistrationId: registration.id, ...headerFields }));
       if (result.error) {
-        setError(result.error);
+        showError(result.error);
         return;
       }
       await continueAfterSave(true, returnHref ?? "/registro");
@@ -680,6 +710,7 @@ export function RegistrationWorkspace({
               pendingHomework={pendingHomeworkByStudentId[p.studentId] ?? []}
               attendanceError={attendanceErrorId === p.studentId}
               homeworkError={homeworkErrorId === p.studentId}
+              actionError={participantActionError?.studentId === p.studentId ? participantActionError.message : undefined}
               busy={busyParticipantId === p.studentId}
               onComplete={() => saveParticipant(p.studentId, "completed")}
               onOmit={() => saveParticipant(p.studentId, "omitted")}
@@ -719,7 +750,7 @@ export function RegistrationWorkspace({
         </Block>
       )}
 
-      {error && <FormErrorBox message={error} />}
+      {error && <div id="registro-error" tabIndex={-1} className={SCROLL_ANCHOR_CLASS}><FormErrorBox message={error} /></div>}
       {progressSaved && (
         <p role="status" className="text-[15px] font-semibold text-ok">
           Progreso guardado.
